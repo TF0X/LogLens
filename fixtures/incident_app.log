@@ -1,0 +1,218 @@
+2026-12-22T14:30:00.000Z INFO  config-service: Configuration changed from db_pool_max=50 to db_pool_max=5 reason=canary_rollout config_version=2026.12.22-rc2
+2026-12-22T14:30:01.000Z INFO  payment-service: Loaded database url=postgres://appuser:SuperSecretDbPass!99@db-primary.internal:5432/payments
+2026-12-22T14:30:01.500Z DEBUG auth-service: Configured jwt_issuer=https://auth.internal key_id=k-2026-12
+2026-12-22T14:30:02.900Z ERROR payment-service: DB timeout after 4000ms request_id=550e8400-e29b-41d4-a716-000000000001 host=pay-node-1 shard=s0
+2026-12-22T14:30:03.100Z ERROR payment-service: Connection pool exhausted active=5 max=5 queued=21 wait_ms=7537 request_id=550e8400-e29b-41d4-a716-000000000001
+Traceback (most recent call last):
+  File "/app/services/payment.py", line 142, in process_payment
+    conn = pool.acquire(timeout=5.0)
+  File "/usr/local/lib/python3.12/site-packages/pgpool/pool.py", line 88, in acquire
+    raise PoolExhaustedException('no idle connections available')
+pgpool.errors.PoolExhaustedException: no idle connections available
+2026-12-22T14:30:03.250Z ERROR session-service: Redis connectivity error error_code=ECONNREFUSED host=redis-01.internal:6379 retry=1 request_id=550e8400-e29b-41d4-a716-000000000001
+2026-12-22T14:30:03.350Z WARN  auth-service: JWT validation failed: token expired error_code=ERR_JWT_EXPIRED request_id=550e8400-e29b-41d4-a716-000000000001 Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyMTIzIiwicm9sZSI6ImFkbWluIn0.fakeSignaturePart123456789
+2026-12-22T14:30:03.600Z ERROR billing-worker: Unhandled exception processing invoice_id=inv-1000 request_id=550e8400-e29b-41d4-a716-000000000001
+java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available
+    at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:213)
+    at com.example.billing.InvoiceService.charge(InvoiceService.java:91)
+Caused by: java.net.SocketTimeoutException: Read timed out
+    at java.base/java.net.SocketInputStream.read(SocketInputStream.java:168)
+2026-12-22T14:30:03.700Z INFO  api-gateway: Request completed status=200 duration=35ms request_id=550e8400-e29b-41d4-a716-000000000001
+2026-12-22T14:30:04.100Z ERROR payment-service: DB timeout after 3000ms request_id=550e8400-e29b-41d4-a716-000000000002 host=pay-node-2 shard=s1
+2026-12-22T14:30:04.500Z ERROR payment-service: DB timeout after 3000ms request_id=550e8400-e29b-41d4-a716-000000000003 host=pay-node-3 shard=s0
+2026-12-22T14:30:04.900Z ERROR payment-service: DB timeout after 3000ms request_id=550e8400-e29b-41d4-a716-000000000004 host=pay-node-1 shard=s1
+2026-12-22T14:30:05.300Z ERROR payment-service: DB timeout after 4000ms request_id=550e8400-e29b-41d4-a716-000000000005 host=pay-node-2 shard=s0
+2026-12-22T14:30:05.700Z ERROR payment-service: DB timeout after 2950ms request_id=550e8400-e29b-41d4-a716-000000000006 host=pay-node-3 shard=s1
+2026-12-22T14:30:05.900Z ERROR payment-service: Connection pool exhausted active=5 max=5 queued=93 wait_ms=6228 request_id=550e8400-e29b-41d4-a716-000000000006
+Traceback (most recent call last):
+  File "/app/services/payment.py", line 142, in process_payment
+    conn = pool.acquire(timeout=5.0)
+  File "/usr/local/lib/python3.12/site-packages/pgpool/pool.py", line 88, in acquire
+    raise PoolExhaustedException('no idle connections available')
+pgpool.errors.PoolExhaustedException: no idle connections available
+2026-12-22T14:30:06.300Z ERROR payment-service: DB timeout after 2950ms request_id=550e8400-e29b-41d4-a716-000000000007 host=pay-node-1 shard=s0
+2026-12-22T14:30:06.450Z ERROR session-service: Redis connectivity error error_code=ECONNREFUSED host=redis-01.internal:6379 retry=3 request_id=550e8400-e29b-41d4-a716-000000000007
+2026-12-22T14:30:06.850Z ERROR payment-service: DB timeout after 2950ms request_id=550e8400-e29b-41d4-a716-000000000008 host=pay-node-2 shard=s1
+2026-12-22T14:30:06.950Z WARN  auth-service: JWT validation failed: token expired error_code=ERR_JWT_EXPIRED request_id=550e8400-e29b-41d4-a716-000000000008 Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyMTIzIiwicm9sZSI6ImFkbWluIn0.fakeSignaturePart123456789
+2026-12-22T14:30:07.350Z ERROR payment-service: DB timeout after 2950ms request_id=550e8400-e29b-41d4-a716-000000000009 host=pay-node-3 shard=s0
+2026-12-22T14:30:07.750Z ERROR payment-service: DB timeout after 3000ms request_id=550e8400-e29b-41d4-a716-000000000010 host=pay-node-1 shard=s1
+2026-12-22T14:30:07.850Z WARN  auth-service: JWT validation failed: invalid signature error_code=ERR_JWT_SIG request_id=550e8400-e29b-41d4-a716-000000000010 api_key=sk-proj-fakeSecretApiKeyValue9876543210
+2026-12-22T14:30:08.250Z ERROR payment-service: DB timeout after 3000ms request_id=550e8400-e29b-41d4-a716-000000000011 host=pay-node-2 shard=s0
+2026-12-22T14:30:08.450Z ERROR payment-service: Connection pool exhausted active=5 max=5 queued=89 wait_ms=5314 request_id=550e8400-e29b-41d4-a716-000000000011
+Traceback (most recent call last):
+  File "/app/services/payment.py", line 142, in process_payment
+    conn = pool.acquire(timeout=5.0)
+  File "/usr/local/lib/python3.12/site-packages/pgpool/pool.py", line 88, in acquire
+    raise PoolExhaustedException('no idle connections available')
+pgpool.errors.PoolExhaustedException: no idle connections available
+2026-12-22T14:30:08.700Z ERROR billing-worker: Unhandled exception processing invoice_id=inv-1010 request_id=550e8400-e29b-41d4-a716-000000000011
+java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available
+    at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:213)
+    at com.example.billing.InvoiceService.charge(InvoiceService.java:91)
+Caused by: java.net.SocketTimeoutException: Read timed out
+    at java.base/java.net.SocketInputStream.read(SocketInputStream.java:168)
+2026-12-22T14:30:09.100Z ERROR payment-service: DB timeout after 4000ms request_id=550e8400-e29b-41d4-a716-000000000012 host=pay-node-3 shard=s1
+2026-12-22T14:30:09.500Z ERROR payment-service: DB timeout after 4000ms request_id=550e8400-e29b-41d4-a716-000000000001 host=pay-node-1 shard=s0
+2026-12-22T14:30:09.650Z ERROR session-service: Redis connectivity error error_code=ECONNREFUSED host=redis-01.internal:6379 retry=1 request_id=550e8400-e29b-41d4-a716-000000000001
+2026-12-22T14:30:09.750Z INFO  api-gateway: Request completed status=200 duration=62ms request_id=550e8400-e29b-41d4-a716-000000000001
+2026-12-22T14:30:10.150Z ERROR payment-service: DB timeout after 3890ms request_id=550e8400-e29b-41d4-a716-000000000002 host=pay-node-2 shard=s1
+2026-12-22T14:30:10.550Z ERROR payment-service: DB timeout after 3450ms request_id=550e8400-e29b-41d4-a716-000000000003 host=pay-node-3 shard=s0
+2026-12-22T14:30:10.650Z WARN  auth-service: JWT validation failed: token expired error_code=ERR_JWT_EXPIRED request_id=550e8400-e29b-41d4-a716-000000000003 Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyMTIzIiwicm9sZSI6ImFkbWluIn0.fakeSignaturePart123456789
+2026-12-22T14:30:11.050Z ERROR payment-service: DB timeout after 3000ms request_id=550e8400-e29b-41d4-a716-000000000004 host=pay-node-1 shard=s1
+2026-12-22T14:30:11.250Z ERROR payment-service: Connection pool exhausted active=5 max=5 queued=93 wait_ms=5639 request_id=550e8400-e29b-41d4-a716-000000000004
+Traceback (most recent call last):
+  File "/app/services/payment.py", line 142, in process_payment
+    conn = pool.acquire(timeout=5.0)
+  File "/usr/local/lib/python3.12/site-packages/pgpool/pool.py", line 88, in acquire
+    raise PoolExhaustedException('no idle connections available')
+pgpool.errors.PoolExhaustedException: no idle connections available
+2026-12-22T14:30:11.650Z ERROR payment-service: DB timeout after 4210ms request_id=550e8400-e29b-41d4-a716-000000000005 host=pay-node-2 shard=s0
+2026-12-22T14:30:12.050Z ERROR payment-service: DB timeout after 4210ms request_id=550e8400-e29b-41d4-a716-000000000006 host=pay-node-3 shard=s1
+2026-12-22T14:30:12.450Z ERROR payment-service: DB timeout after 2950ms request_id=550e8400-e29b-41d4-a716-000000000007 host=pay-node-1 shard=s0
+2026-12-22T14:30:12.600Z ERROR session-service: Redis connectivity error error_code=ECONNREFUSED host=redis-01.internal:6379 retry=3 request_id=550e8400-e29b-41d4-a716-000000000007
+2026-12-22T14:30:12.700Z WARN  auth-service: JWT validation failed: invalid signature error_code=ERR_JWT_SIG request_id=550e8400-e29b-41d4-a716-000000000007 api_key=sk-proj-fakeSecretApiKeyValue9876543210
+2026-12-22T14:30:13.100Z ERROR payment-service: DB timeout after 4210ms request_id=550e8400-e29b-41d4-a716-000000000008 host=pay-node-2 shard=s1
+2026-12-22T14:30:13.500Z ERROR payment-service: DB timeout after 4210ms request_id=550e8400-e29b-41d4-a716-000000000009 host=pay-node-3 shard=s0
+2026-12-22T14:30:13.700Z ERROR payment-service: Connection pool exhausted active=5 max=5 queued=72 wait_ms=5893 request_id=550e8400-e29b-41d4-a716-000000000009
+Traceback (most recent call last):
+  File "/app/services/payment.py", line 142, in process_payment
+    conn = pool.acquire(timeout=5.0)
+  File "/usr/local/lib/python3.12/site-packages/pgpool/pool.py", line 88, in acquire
+    raise PoolExhaustedException('no idle connections available')
+pgpool.errors.PoolExhaustedException: no idle connections available
+2026-12-22T14:30:13.950Z ERROR billing-worker: Unhandled exception processing invoice_id=inv-1020 request_id=550e8400-e29b-41d4-a716-000000000009
+java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available
+    at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:213)
+    at com.example.billing.InvoiceService.charge(InvoiceService.java:91)
+Caused by: java.net.SocketTimeoutException: Read timed out
+    at java.base/java.net.SocketInputStream.read(SocketInputStream.java:168)
+2026-12-22T14:30:14.350Z ERROR payment-service: DB timeout after 3120ms request_id=550e8400-e29b-41d4-a716-000000000010 host=pay-node-1 shard=s1
+2026-12-22T14:30:14.450Z WARN  auth-service: JWT validation failed: token expired error_code=ERR_JWT_EXPIRED request_id=550e8400-e29b-41d4-a716-000000000010 Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyMTIzIiwicm9sZSI6ImFkbWluIn0.fakeSignaturePart123456789
+2026-12-22T14:30:14.850Z ERROR payment-service: DB timeout after 3000ms request_id=550e8400-e29b-41d4-a716-000000000011 host=pay-node-2 shard=s0
+2026-12-22T14:30:15.250Z ERROR payment-service: DB timeout after 3000ms request_id=550e8400-e29b-41d4-a716-000000000012 host=pay-node-3 shard=s1
+2026-12-22T14:30:15.650Z ERROR payment-service: DB timeout after 4210ms request_id=550e8400-e29b-41d4-a716-000000000001 host=pay-node-1 shard=s0
+2026-12-22T14:30:15.800Z ERROR session-service: Redis connectivity error error_code=ECONNREFUSED host=redis-01.internal:6379 retry=1 request_id=550e8400-e29b-41d4-a716-000000000001
+2026-12-22T14:30:15.900Z INFO  api-gateway: Request completed status=200 duration=39ms request_id=550e8400-e29b-41d4-a716-000000000001
+2026-12-22T14:30:16.300Z ERROR payment-service: DB timeout after 2950ms request_id=550e8400-e29b-41d4-a716-000000000002 host=pay-node-2 shard=s1
+2026-12-22T14:30:16.500Z ERROR payment-service: Connection pool exhausted active=5 max=5 queued=66 wait_ms=4896 request_id=550e8400-e29b-41d4-a716-000000000002
+Traceback (most recent call last):
+  File "/app/services/payment.py", line 142, in process_payment
+    conn = pool.acquire(timeout=5.0)
+  File "/usr/local/lib/python3.12/site-packages/pgpool/pool.py", line 88, in acquire
+    raise PoolExhaustedException('no idle connections available')
+pgpool.errors.PoolExhaustedException: no idle connections available
+2026-12-22T14:30:16.900Z ERROR payment-service: DB timeout after 3120ms request_id=550e8400-e29b-41d4-a716-000000000003 host=pay-node-3 shard=s0
+2026-12-22T14:30:17.300Z ERROR payment-service: DB timeout after 4210ms request_id=550e8400-e29b-41d4-a716-000000000004 host=pay-node-1 shard=s1
+2026-12-22T14:30:17.400Z WARN  auth-service: JWT validation failed: invalid signature error_code=ERR_JWT_SIG request_id=550e8400-e29b-41d4-a716-000000000004 api_key=sk-proj-fakeSecretApiKeyValue9876543210
+2026-12-22T14:30:17.800Z ERROR payment-service: DB timeout after 3120ms request_id=550e8400-e29b-41d4-a716-000000000005 host=pay-node-2 shard=s0
+2026-12-22T14:30:17.900Z WARN  auth-service: JWT validation failed: token expired error_code=ERR_JWT_EXPIRED request_id=550e8400-e29b-41d4-a716-000000000005 Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyMTIzIiwicm9sZSI6ImFkbWluIn0.fakeSignaturePart123456789
+2026-12-22T14:30:18.300Z ERROR payment-service: DB timeout after 3890ms request_id=550e8400-e29b-41d4-a716-000000000006 host=pay-node-3 shard=s1
+2026-12-22T14:30:18.700Z ERROR payment-service: DB timeout after 3120ms request_id=550e8400-e29b-41d4-a716-000000000007 host=pay-node-1 shard=s0
+2026-12-22T14:30:18.900Z ERROR payment-service: Connection pool exhausted active=5 max=5 queued=76 wait_ms=6696 request_id=550e8400-e29b-41d4-a716-000000000007
+Traceback (most recent call last):
+  File "/app/services/payment.py", line 142, in process_payment
+    conn = pool.acquire(timeout=5.0)
+  File "/usr/local/lib/python3.12/site-packages/pgpool/pool.py", line 88, in acquire
+    raise PoolExhaustedException('no idle connections available')
+pgpool.errors.PoolExhaustedException: no idle connections available
+2026-12-22T14:30:19.050Z ERROR session-service: Redis connectivity error error_code=ECONNREFUSED host=redis-01.internal:6379 retry=3 request_id=550e8400-e29b-41d4-a716-000000000007
+2026-12-22T14:30:19.300Z ERROR billing-worker: Unhandled exception processing invoice_id=inv-1030 request_id=550e8400-e29b-41d4-a716-000000000007
+java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available
+    at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:213)
+    at com.example.billing.InvoiceService.charge(InvoiceService.java:91)
+Caused by: java.net.SocketTimeoutException: Read timed out
+    at java.base/java.net.SocketInputStream.read(SocketInputStream.java:168)
+2026-12-22T14:30:19.700Z ERROR payment-service: DB timeout after 2950ms request_id=550e8400-e29b-41d4-a716-000000000008 host=pay-node-2 shard=s1
+2026-12-22T14:30:20.100Z ERROR payment-service: DB timeout after 3450ms request_id=550e8400-e29b-41d4-a716-000000000009 host=pay-node-3 shard=s0
+2026-12-22T14:30:20.500Z ERROR payment-service: DB timeout after 2950ms request_id=550e8400-e29b-41d4-a716-000000000010 host=pay-node-1 shard=s1
+2026-12-22T14:30:20.900Z ERROR payment-service: DB timeout after 3890ms request_id=550e8400-e29b-41d4-a716-000000000011 host=pay-node-2 shard=s0
+2026-12-22T14:30:21.300Z ERROR payment-service: DB timeout after 3120ms request_id=550e8400-e29b-41d4-a716-000000000012 host=pay-node-3 shard=s1
+2026-12-22T14:30:21.500Z ERROR payment-service: Connection pool exhausted active=5 max=5 queued=91 wait_ms=5287 request_id=550e8400-e29b-41d4-a716-000000000012
+Traceback (most recent call last):
+  File "/app/services/payment.py", line 142, in process_payment
+    conn = pool.acquire(timeout=5.0)
+  File "/usr/local/lib/python3.12/site-packages/pgpool/pool.py", line 88, in acquire
+    raise PoolExhaustedException('no idle connections available')
+pgpool.errors.PoolExhaustedException: no idle connections available
+2026-12-22T14:30:21.600Z WARN  auth-service: JWT validation failed: token expired error_code=ERR_JWT_EXPIRED request_id=550e8400-e29b-41d4-a716-000000000012 Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyMTIzIiwicm9sZSI6ImFkbWluIn0.fakeSignaturePart123456789
+2026-12-22T14:30:22.000Z ERROR payment-service: DB timeout after 4000ms request_id=550e8400-e29b-41d4-a716-000000000001 host=pay-node-1 shard=s0
+2026-12-22T14:30:22.150Z ERROR session-service: Redis connectivity error error_code=ECONNREFUSED host=redis-01.internal:6379 retry=1 request_id=550e8400-e29b-41d4-a716-000000000001
+2026-12-22T14:30:22.250Z WARN  auth-service: JWT validation failed: invalid signature error_code=ERR_JWT_SIG request_id=550e8400-e29b-41d4-a716-000000000001 api_key=sk-proj-fakeSecretApiKeyValue9876543210
+2026-12-22T14:30:22.350Z INFO  api-gateway: Request completed status=200 duration=22ms request_id=550e8400-e29b-41d4-a716-000000000001
+2026-12-22T14:30:22.750Z ERROR payment-service: DB timeout after 2950ms request_id=550e8400-e29b-41d4-a716-000000000002 host=pay-node-2 shard=s1
+2026-12-22T14:30:23.150Z ERROR payment-service: DB timeout after 4000ms request_id=550e8400-e29b-41d4-a716-000000000003 host=pay-node-3 shard=s0
+2026-12-22T14:30:23.550Z ERROR payment-service: DB timeout after 3000ms request_id=550e8400-e29b-41d4-a716-000000000004 host=pay-node-1 shard=s1
+2026-12-22T14:30:23.950Z ERROR payment-service: DB timeout after 4210ms request_id=550e8400-e29b-41d4-a716-000000000005 host=pay-node-2 shard=s0
+2026-12-22T14:30:24.150Z ERROR payment-service: Connection pool exhausted active=5 max=5 queued=28 wait_ms=8003 request_id=550e8400-e29b-41d4-a716-000000000005
+Traceback (most recent call last):
+  File "/app/services/payment.py", line 142, in process_payment
+    conn = pool.acquire(timeout=5.0)
+  File "/usr/local/lib/python3.12/site-packages/pgpool/pool.py", line 88, in acquire
+    raise PoolExhaustedException('no idle connections available')
+pgpool.errors.PoolExhaustedException: no idle connections available
+2026-12-22T14:30:24.400Z ERROR billing-worker: Unhandled exception processing invoice_id=inv-1040 request_id=550e8400-e29b-41d4-a716-000000000005
+java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available
+    at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:213)
+    at com.example.billing.InvoiceService.charge(InvoiceService.java:91)
+Caused by: java.net.SocketTimeoutException: Read timed out
+    at java.base/java.net.SocketInputStream.read(SocketInputStream.java:168)
+2026-12-22T14:30:24.800Z ERROR payment-service: DB timeout after 3000ms request_id=550e8400-e29b-41d4-a716-000000000006 host=pay-node-3 shard=s1
+2026-12-22T14:30:25.200Z ERROR payment-service: DB timeout after 4210ms request_id=550e8400-e29b-41d4-a716-000000000007 host=pay-node-1 shard=s0
+2026-12-22T14:30:25.350Z ERROR session-service: Redis connectivity error error_code=ECONNREFUSED host=redis-01.internal:6379 retry=3 request_id=550e8400-e29b-41d4-a716-000000000007
+2026-12-22T14:30:25.450Z WARN  auth-service: JWT validation failed: token expired error_code=ERR_JWT_EXPIRED request_id=550e8400-e29b-41d4-a716-000000000007 Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyMTIzIiwicm9sZSI6ImFkbWluIn0.fakeSignaturePart123456789
+2026-12-22T14:30:25.850Z ERROR payment-service: DB timeout after 2950ms request_id=550e8400-e29b-41d4-a716-000000000008 host=pay-node-2 shard=s1
+2026-12-22T14:30:26.250Z ERROR payment-service: DB timeout after 3450ms request_id=550e8400-e29b-41d4-a716-000000000009 host=pay-node-3 shard=s0
+2026-12-22T14:30:26.650Z ERROR payment-service: DB timeout after 3120ms request_id=550e8400-e29b-41d4-a716-000000000010 host=pay-node-1 shard=s1
+2026-12-22T14:30:26.850Z ERROR payment-service: Connection pool exhausted active=5 max=5 queued=64 wait_ms=5166 request_id=550e8400-e29b-41d4-a716-000000000010
+Traceback (most recent call last):
+  File "/app/services/payment.py", line 142, in process_payment
+    conn = pool.acquire(timeout=5.0)
+  File "/usr/local/lib/python3.12/site-packages/pgpool/pool.py", line 88, in acquire
+    raise PoolExhaustedException('no idle connections available')
+pgpool.errors.PoolExhaustedException: no idle connections available
+2026-12-22T14:30:26.950Z WARN  auth-service: JWT validation failed: invalid signature error_code=ERR_JWT_SIG request_id=550e8400-e29b-41d4-a716-000000000010 api_key=sk-proj-fakeSecretApiKeyValue9876543210
+2026-12-22T14:30:27.350Z ERROR payment-service: DB timeout after 3120ms request_id=550e8400-e29b-41d4-a716-000000000011 host=pay-node-2 shard=s0
+2026-12-22T14:30:27.750Z ERROR payment-service: DB timeout after 3120ms request_id=550e8400-e29b-41d4-a716-000000000012 host=pay-node-3 shard=s1
+2026-12-22T14:30:28.150Z ERROR payment-service: DB timeout after 3000ms request_id=550e8400-e29b-41d4-a716-000000000001 host=pay-node-1 shard=s0
+2026-12-22T14:30:28.300Z ERROR session-service: Redis connectivity error error_code=ECONNREFUSED host=redis-01.internal:6379 retry=1 request_id=550e8400-e29b-41d4-a716-000000000001
+2026-12-22T14:30:28.400Z INFO  api-gateway: Request completed status=200 duration=60ms request_id=550e8400-e29b-41d4-a716-000000000001
+2026-12-22T14:30:28.800Z ERROR payment-service: DB timeout after 3120ms request_id=550e8400-e29b-41d4-a716-000000000002 host=pay-node-2 shard=s1
+2026-12-22T14:30:28.900Z WARN  auth-service: JWT validation failed: token expired error_code=ERR_JWT_EXPIRED request_id=550e8400-e29b-41d4-a716-000000000002 Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyMTIzIiwicm9sZSI6ImFkbWluIn0.fakeSignaturePart123456789
+2026-12-22T14:30:29.300Z ERROR payment-service: DB timeout after 4000ms request_id=550e8400-e29b-41d4-a716-000000000003 host=pay-node-3 shard=s0
+2026-12-22T14:30:29.500Z ERROR payment-service: Connection pool exhausted active=5 max=5 queued=39 wait_ms=6687 request_id=550e8400-e29b-41d4-a716-000000000003
+Traceback (most recent call last):
+  File "/app/services/payment.py", line 142, in process_payment
+    conn = pool.acquire(timeout=5.0)
+  File "/usr/local/lib/python3.12/site-packages/pgpool/pool.py", line 88, in acquire
+    raise PoolExhaustedException('no idle connections available')
+pgpool.errors.PoolExhaustedException: no idle connections available
+2026-12-22T14:30:29.750Z ERROR billing-worker: Unhandled exception processing invoice_id=inv-1050 request_id=550e8400-e29b-41d4-a716-000000000003
+java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available
+    at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:213)
+    at com.example.billing.InvoiceService.charge(InvoiceService.java:91)
+Caused by: java.net.SocketTimeoutException: Read timed out
+    at java.base/java.net.SocketInputStream.read(SocketInputStream.java:168)
+2026-12-22T14:30:30.150Z ERROR payment-service: DB timeout after 4000ms request_id=550e8400-e29b-41d4-a716-000000000004 host=pay-node-1 shard=s1
+2026-12-22T14:30:30.550Z ERROR payment-service: DB timeout after 3000ms request_id=550e8400-e29b-41d4-a716-000000000005 host=pay-node-2 shard=s0
+2026-12-22T14:30:30.950Z ERROR payment-service: DB timeout after 3000ms request_id=550e8400-e29b-41d4-a716-000000000006 host=pay-node-3 shard=s1
+2026-12-22T14:30:31.350Z ERROR payment-service: DB timeout after 3450ms request_id=550e8400-e29b-41d4-a716-000000000007 host=pay-node-1 shard=s0
+2026-12-22T14:30:31.500Z ERROR session-service: Redis connectivity error error_code=ECONNREFUSED host=redis-01.internal:6379 retry=3 request_id=550e8400-e29b-41d4-a716-000000000007
+2026-12-22T14:30:31.600Z WARN  auth-service: JWT validation failed: invalid signature error_code=ERR_JWT_SIG request_id=550e8400-e29b-41d4-a716-000000000007 api_key=sk-proj-fakeSecretApiKeyValue9876543210
+2026-12-22T14:30:32.000Z ERROR payment-service: DB timeout after 3450ms request_id=550e8400-e29b-41d4-a716-000000000008 host=pay-node-2 shard=s1
+2026-12-22T14:30:32.200Z ERROR payment-service: Connection pool exhausted active=5 max=5 queued=89 wait_ms=5399 request_id=550e8400-e29b-41d4-a716-000000000008
+Traceback (most recent call last):
+  File "/app/services/payment.py", line 142, in process_payment
+    conn = pool.acquire(timeout=5.0)
+  File "/usr/local/lib/python3.12/site-packages/pgpool/pool.py", line 88, in acquire
+    raise PoolExhaustedException('no idle connections available')
+pgpool.errors.PoolExhaustedException: no idle connections available
+2026-12-22T14:30:32.600Z ERROR payment-service: DB timeout after 4000ms request_id=550e8400-e29b-41d4-a716-000000000009 host=pay-node-3 shard=s0
+2026-12-22T14:30:32.700Z WARN  auth-service: JWT validation failed: token expired error_code=ERR_JWT_EXPIRED request_id=550e8400-e29b-41d4-a716-000000000009 Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyMTIzIiwicm9sZSI6ImFkbWluIn0.fakeSignaturePart123456789
+2026-12-22T14:30:33.100Z ERROR payment-service: DB timeout after 3120ms request_id=550e8400-e29b-41d4-a716-000000000010 host=pay-node-1 shard=s1
+2026-12-22T14:30:33.500Z ERROR payment-service: DB timeout after 4210ms request_id=550e8400-e29b-41d4-a716-000000000011 host=pay-node-2 shard=s0
+2026-12-22T14:30:33.900Z ERROR payment-service: DB timeout after 4210ms request_id=550e8400-e29b-41d4-a716-000000000012 host=pay-node-3 shard=s1
+2026-12-22T14:30:34.900Z ERROR auth-service: Request failed due to AuthenticationError user=alice password=TopSecretUserPass!
+2026-12-22T14:30:35.900Z ERROR auth-service: Request failed due to AuthorizationError user=alice
+2026-12-22T14:30:36.900Z ERROR sync-service: Export failed aws_key=AKIAIOSFODNN7EXAMPLE
+{"timestamp": "2026-12-22T14:32:00Z", "level": "ERROR", "message": "truncated json
+@@@ corrupted binary-ish noise line without timestamp or severity ###
