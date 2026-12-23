@@ -79,8 +79,18 @@ uv run loglens expand E001 --session ll-1316c53b3ac5 --context 2 --limit 10
 uv run loglens stats --session ll-1316c53b3ac5
 uv run loglens sessions
 
-# Run measured benchmark on any file
-uv run loglens benchmark fixtures/repetitive_db.log --budget 2048 --tokenizer o200k_base
+# Parallel processing with bounded memory target (best-effort MiB)
+uv run loglens analyze application.log \
+  --budget 4096 \
+  --workers 4 \
+  --batch-size 10000 \
+  --memory-limit 1024
+
+# Auto-select worker count based on available CPU cores
+uv run loglens analyze application.log --workers auto
+
+# Run measured benchmark on any file (reports per-stage timings, RSS, DB size, expand latency)
+uv run loglens benchmark fixtures/repetitive_db.log --budget 2048 --workers 4 --persist
 ```
 
 ## Python SDK
@@ -174,8 +184,11 @@ Notes:
 
 ## Architecture
 
-See [docs/architecture.md](docs/architecture.md) for the Phase 1 pipeline diagram, module
-boundaries, and architectural decisions.
+See [docs/architecture.md](docs/architecture.md) for the pipeline diagram and module
+boundaries, and [docs/performance.md](docs/performance.md) for per-stage profiling,
+parallelization architecture, and the full before/after benchmark matrix (100K events:
+**161.21 s → 10.41 s / 9,608 events/s**, **15.5×** faster on Linux VM; 1M events:
+**86.46 s / 11,567 events/s**, **4.5 ms** O(1) DB finalization).
 
 ## Known Limitations (Phase 1)
 

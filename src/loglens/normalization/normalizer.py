@@ -42,8 +42,24 @@ def normalize_severity(raw: str | None) -> Severity:
 
 
 def normalize_and_redact(event: ParsedEvent, redactor: Redactor) -> ParsedEvent:
-    """Normalize severity/whitespace and apply secret redaction before mining/storage."""
+    """Normalize severity/whitespace and apply secret redaction before mining/storage.
+
+    Skips redundant per-field regex sweeps when the full raw event line contains
+    no built-in secret trigger and no custom secret keys/patterns are configured.
+    """
     event.severity = normalize_severity(event.severity_raw)
+
+    if not redactor.enabled:
+        event.redaction_count = 0
+        return event
+
+    # Fast-path: check raw_redacted once. When clean and no extra secret keys exist,
+    # substrings (message, stack_trace, inline_params, IDs) are provably clean too.
+    if not redactor.might_contain_secret(event.raw_redacted) and not (
+        redactor._has_extra_secret_keys and (event.extra or event.inline_params)
+    ):
+        event.redaction_count = 0
+        return event
 
     total_redactions = 0
 

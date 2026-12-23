@@ -11,6 +11,7 @@ import sys
 import time
 import tracemalloc
 from pathlib import Path
+from typing import Literal
 
 import typer
 
@@ -18,6 +19,7 @@ from loglens.config import (
     EvidenceStoreConfig,
     LogLensConfig,
     OutputFormat,
+    PerformanceConfig,
     RedactionConfig,
     TokenizerName,
 )
@@ -36,6 +38,19 @@ def _err(message: str) -> None:
     typer.echo(message, err=True)
 
 
+def _parse_workers(raw: str) -> int | Literal["auto"]:
+    cleaned = raw.strip().lower()
+    if cleaned == "auto":
+        return "auto"
+    try:
+        val = int(cleaned)
+    except ValueError as exc:
+        raise typer.BadParameter("Expected a positive integer or 'auto'.") from exc
+    if val < 1:
+        raise typer.BadParameter("Worker count must be >= 1 or 'auto'.")
+    return val
+
+
 @app.command()
 def analyze(
     source: str = typer.Argument(..., help="Log file path, or '-' to read from stdin."),
@@ -51,6 +66,45 @@ def analyze(
         "--format",
         "-f",
         help="Output format: llm, text, or json.",
+    ),
+    workers: str = typer.Option(
+        "1",
+        "--workers",
+        "-w",
+        help="Worker processes: positive integer or 'auto'.",
+    ),
+    batch_size: int = typer.Option(
+        5000,
+        "--batch-size",
+        min=100,
+        max=200_000,
+        help="Raw log records per processing batch.",
+    ),
+    memory_limit: int = typer.Option(
+        512,
+        "--memory-limit",
+        min=64,
+        max=65_536,
+        help="Best-effort target memory budget in MiB (bounds queues, caches, and SQLite buffer).",
+    ),
+    max_in_flight: int | None = typer.Option(
+        None,
+        "--max-in-flight",
+        min=1,
+        max=64,
+        help="Max in-flight batches queued for workers (auto-tuned from memory limit if omitted).",
+    ),
+    db_batch_size: int = typer.Option(
+        5000,
+        "--db-batch-size",
+        min=1,
+        max=100_000,
+        help="Events per SQLite transaction batch.",
+    ),
+    no_writer_thread: bool = typer.Option(
+        False,
+        "--no-writer-thread",
+        help="Disable dedicated background SQLite writer thread.",
     ),
     session_id: str | None = typer.Option(
         None,
@@ -97,6 +151,7 @@ def analyze(
     if baseline is not None:
         _err("Note: --baseline analysis is planned for Phase 3 and is not yet active in Phase 1.")
 
+    parsed_workers = _parse_workers(workers)
     cfg = LogLensConfig(
         token_budget=budget,
         tokenizer=tokenizer,
@@ -110,7 +165,15 @@ def analyze(
         ),
         evidence=EvidenceStoreConfig(
             db_path=db_path,
+            batch_size=db_batch_size,
             store_raw_for_files=store_raw,
+            use_writer_thread=not no_writer_thread,
+        ),
+        performance=PerformanceConfig(
+            workers=parsed_workers,
+            batch_size=batch_size,
+            memory_limit_mib=memory_limit,
+            max_in_flight_batches=max_in_flight,
         ),
     )
 
@@ -265,17 +328,32 @@ def benchmark(
     budget: int = typer.Option(4096, "--budget", "-b", min=1, help="Token budget."),
     tokenizer: TokenizerName = typer.Option("o200k_base", "--tokenizer", "-t"),
     output_format: OutputFormat = typer.Option("llm", "--format", "-f"),
+    workers: str = typer.Option("1", "--workers", "-w", help="Workers: int or 'auto'."),
+    batch_size: int = typer.Option(5000, "--batch-size", min=100, max=200_000),
+    memory_limit: int = typer.Option(512, "--memory-limit", min=64, max=65_536),
+    db_batch_size: int = typer.Option(5000, "--db-batch-size", min=1, max=100_000),
+    no_writer_thread: bool = typer.Option(False, "--no-writer-thread"),
     json_out: bool = typer.Option(False, "--json", help="Emit benchmark metrics as JSON."),
     persist: bool = typer.Option(False, "--persist", help="Persist SQLite evidence store."),
     db_path: Path | None = typer.Option(None, "--db-path", help="Override SQLite DB path."),
 ) -> None:
-    """Measure token reduction, processing duration, and peak Python memory usage."""
+    """Measure throughput, stage timings, memory, DB size, and retrieval latency."""
+    parsed_workers = _parse_workers(workers)
     cfg = LogLensConfig(
         token_budget=budget,
         tokenizer=tokenizer,
         output_format=output_format,
         persist_session=persist,
-        evidence=EvidenceStoreConfig(db_path=db_path),
+        evidence=EvidenceStoreConfig(
+            db_path=db_path,
+            batch_size=db_batch_size,
+            use_writer_thread=not no_writer_thread,
+        ),
+        performance=PerformanceConfig(
+            workers=parsed_workers,
+            batch_size=batch_size,
+            memory_limit_mib=memory_limit,
+        ),
     )
 
     tracemalloc.start()
@@ -292,9 +370,25 @@ def benchmark(
 
     m = out.payload.metadata
     src_bytes = Path(source).stat().st_size
+
+    db_size_mib = 0.0
+    expand_latency_ms: float | None = None
+    if persist and out.db_path is not None and out.db_path.exists():
+        db_size_mib = round(out.db_path.stat().st_size / (1024 * 1024), 2)
+        if out.payload.clusters:
+            t_exp = time.perf_counter()
+            with EvidenceStore(EvidenceStoreConfig(db_path=out.db_path)) as store:
+                store.expand(out.session_id, out.payload.clusters[0].ref_id, limit=5)
+            expand_latency_ms = round((time.perf_counter() - t_exp) * 1000.0, 2)
+
     metrics = {
         "source": str(Path(source).name),
         "source_bytes": src_bytes,
+        "workers": out.workers_used,
+        "batch_size": batch_size,
+        "memory_limit_mib": memory_limit,
+        "db_batch_size": db_batch_size,
+        "writer_thread": not no_writer_thread,
         "tokenizer": m.tokenizer.name,
         "tokenizer_is_exact": m.tokenizer.is_exact,
         "token_budget": m.token_budget,
@@ -309,6 +403,10 @@ def benchmark(
         "duration_ms": round(elapsed_s * 1000.0, 2),
         "events_per_sec": round(m.original_event_count / max(elapsed_s, 1e-6), 1),
         "peak_python_memory_mb": round(peak_bytes / (1024 * 1024), 2),
+        "aggregate_peak_rss_mib": out.aggregate_peak_rss_mib,
+        "db_size_mib": db_size_mib,
+        "expand_latency_ms": expand_latency_ms,
+        "stage_timings_s": out.stage_timings_s,
     }
 
     if json_out:
@@ -316,7 +414,10 @@ def benchmark(
         return
 
     tok_mode = "exact" if m.tokenizer.is_exact else "approx"
-    typer.echo(f"Benchmark: {metrics['source']} ({src_bytes:,} bytes)")
+    typer.echo(
+        f"Benchmark: {metrics['source']} ({src_bytes:,} bytes, "
+        f"workers={out.workers_used}, batch={batch_size}, mem_target={memory_limit} MiB)"
+    )
     typer.echo(f"  Tokenizer: {m.tokenizer.name} ({tok_mode}) | Format: {output_format}")
     typer.echo(f"  Events: {m.original_event_count:,} -> Templates: {m.unique_template_count:,}")
     typer.echo(
@@ -327,7 +428,20 @@ def benchmark(
     typer.echo(
         f"  Duration: {metrics['duration_ms']:.2f} ms ({metrics['events_per_sec']:,.1f} events/s)"
     )
-    typer.echo(f"  Peak Python memory (tracemalloc): {metrics['peak_python_memory_mb']:.2f} MB")
+    typer.echo(
+        f"  Peak Python memory (tracemalloc): {metrics['peak_python_memory_mb']:.2f} MB | "
+        f"Aggregate RSS HWM: {metrics['aggregate_peak_rss_mib']:.2f} MiB"
+    )
+    if persist:
+        typer.echo(
+            f"  DB size: {db_size_mib:.2f} MiB | "
+            f"Finalize: {out.stage_timings_s.get('session_finalize_s', 0.0) * 1000:.2f} ms | "
+            f"Expand latency: {expand_latency_ms} ms"
+        )
+    if out.stage_timings_s:
+        typer.echo(
+            "  Stages (s): " + ", ".join(f"{k}={v:.3f}" for k, v in out.stage_timings_s.items())
+        )
 
 
 if __name__ == "__main__":

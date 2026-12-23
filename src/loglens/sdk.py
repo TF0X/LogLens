@@ -5,12 +5,13 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, Literal
 
 from loglens.config import (
     EvidenceStoreConfig,
     LogLensConfig,
     OutputFormat,
+    PerformanceConfig,
     RedactionConfig,
     TokenizerName,
 )
@@ -97,20 +98,17 @@ def compress(
     db_path: str | Path | None = None,
     persist_session: bool = True,
     redact: bool = True,
+    workers: int | Literal["auto"] = 1,
+    batch_size: int = 5000,
+    memory_limit_mib: int = 512,
+    max_in_flight_batches: int | None = None,
+    db_batch_size: int = 5000,
     config: LogLensConfig | None = None,
 ) -> CompressionResult:
     """Compress logs from a file path, stdin/binary stream, or line iterable.
 
-    Args:
-        source: Path to a log file, `"-"` for stdin, a binary stream, or an iterable of strings.
-        token_budget: Maximum token budget for the final serialized output.
-        tokenizer: `"o200k_base"`, `"cl100k_base"`, or `"approx"`.
-        output_format: `"llm"`, `"text"`, or `"json"`.
-        session_id: Optional explicit session ID (defaults to deterministic SHA-256 ID).
-        db_path: Optional override path for the SQLite evidence store.
-        persist_session: Persist session and evidence index for progressive retrieval.
-        redact: Enable configurable secret/PII redaction.
-        config: Optional full `LogLensConfig` override.
+    All existing Phase 1 arguments remain backward-compatible; parallel execution
+    controls are optional keyword arguments.
     """
     if config is not None:
         cfg = config.model_copy(deep=True)
@@ -122,7 +120,16 @@ def compress(
             session_id=session_id,
             persist_session=persist_session,
             redaction=RedactionConfig(enabled=redact),
-            evidence=EvidenceStoreConfig(db_path=Path(db_path) if db_path else None),
+            evidence=EvidenceStoreConfig(
+                db_path=Path(db_path) if db_path else None,
+                batch_size=db_batch_size,
+            ),
+            performance=PerformanceConfig(
+                workers=workers,
+                batch_size=batch_size,
+                memory_limit_mib=memory_limit_mib,
+                max_in_flight_batches=max_in_flight_batches,
+            ),
         )
 
     pipeline = CompressionPipeline(config=cfg)

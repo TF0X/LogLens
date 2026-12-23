@@ -1,4 +1,4 @@
-"""Configurable secret and PII redaction engine.
+"""Configurable secret and PII redaction engine with exact fast-path pre-screening.
 
 Redaction is intentionally separate from identifier mapping so that sensitive
 values are never exposed in templates, summaries, stored evidence, or expansion
@@ -7,6 +7,7 @@ endpoints by default.
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
@@ -48,13 +49,29 @@ _DEFAULT_SECRET_KEY_NAMES = frozenset(
     }
 )
 
+_SECRET_SUFFIXES = (
+    "_password",
+    "_passwd",
+    "_secret",
+    "_api_key",
+    "_apikey",
+    "_access_token",
+    "_refresh_token",
+    "_auth_token",
+    "_token",
+)
+
 
 def _normalize_key(key: str) -> str:
     return key.strip().lower().replace("-", "_")
 
 
 class Redactor:
-    """Applies deterministic regex and field-name secret redaction."""
+    """Applies deterministic regex and field-name secret redaction.
+
+    Uses an exact single-pass trigger regex (`_quick_scan_re`) so clean lines
+    bypass the full multi-regex sweep with zero change in redaction output.
+    """
 
     def __init__(self, config: RedactionConfig | None = None) -> None:
         self.config = config or RedactionConfig()
@@ -62,6 +79,7 @@ class Redactor:
         self.placeholder = self.config.placeholder
 
         extra_keys = {_normalize_key(k) for k in self.config.extra_secret_keys}
+        self._has_extra_secret_keys = bool(extra_keys)
         self._secret_keys = _DEFAULT_SECRET_KEY_NAMES | extra_keys
 
         self._patterns: list[tuple[str, re.Pattern[str], str]] = [
@@ -130,6 +148,36 @@ class Redactor:
             ),
         ]
 
+        quick_parts = [
+            "PRIVATE KEY",
+            "eyJ",
+            "bearer",
+            "basic",
+            "AKIA",
+            "ASIA",
+            "AROA",
+            "AIDA",
+            "ghp_",
+            "gho_",
+            "ghu_",
+            "ghs_",
+            "ghr_",
+            "github_pat_",
+            "sk-",
+            "xox",
+            "://",
+            "password",
+            "passwd",
+            "pwd",
+            "secret",
+            "api_key",
+            "api-key",
+            "apikey",
+            "token",
+            "authorization",
+            "cookie",
+        ]
+
         if self.config.redact_emails:
             self._patterns.append(
                 (
@@ -138,6 +186,7 @@ class Redactor:
                     f"{self.placeholder}:EMAIL",
                 )
             )
+            quick_parts.append("@")
         if self.config.redact_ips:
             self._patterns.append(
                 (
@@ -146,39 +195,47 @@ class Redactor:
                     f"{self.placeholder}:IP",
                 )
             )
+            quick_parts.append(r"\d+\.\d+\.\d+\.\d+")
 
         for idx, custom in enumerate(self.config.extra_patterns):
             self._patterns.append((f"custom_{idx}", re.compile(custom), self.placeholder))
+
+        # Only enable fast-skip when no arbitrary user regexes are configured.
+        self._quick_scan_re: re.Pattern[str] | None = (
+            re.compile("|".join(quick_parts), re.IGNORECASE)
+            if not self.config.extra_patterns
+            else None
+        )
+        # Keep compiled kv_secret pattern reference handy.
+        self._kv_pattern = self._patterns[10][1]
+
+    def might_contain_secret(self, text: str) -> bool:
+        """Return False only if no built-in secret pattern can possibly match `text`."""
+        if not self.enabled or not text:
+            return False
+        if self._quick_scan_re is None:
+            return True
+        return self._quick_scan_re.search(text) is not None
 
     def is_secret_key(self, key: str) -> bool:
         norm = _normalize_key(key)
         if norm in self._secret_keys:
             return True
-        return any(
-            norm.endswith(suffix)
-            for suffix in (
-                "_password",
-                "_passwd",
-                "_secret",
-                "_api_key",
-                "_apikey",
-                "_access_token",
-                "_refresh_token",
-                "_auth_token",
-                "_token",
-            )
-        )
+        return any(norm.endswith(suffix) for suffix in _SECRET_SUFFIXES)
 
     def redact_text(self, text: str) -> tuple[str, int]:
         """Redact secrets in arbitrary text. Returns (redacted_text, replacement_count)."""
         if not self.enabled or not text:
             return text, 0
-        # If the text is a single JSON object, redact structurally first so nested/quoted
-        # keys (including extra_secret_keys) are masked accurately without breaking JSON syntax.
+
+        # Exact fast-path: skip JSON parse and all 12+ regexes when no trigger exists.
+        if self._quick_scan_re is not None and self._quick_scan_re.search(text) is None:
+            return text, 0
+
+        # If the text is a single JSON object, redact structurally so nested/quoted keys
+        # (including extra_secret_keys) are masked cleanly without breaking JSON syntax.
         stripped = text.lstrip()
         if stripped.startswith("{") and "\n" not in text:
-            import json
-
             try:
                 parsed = json.loads(text)
             except ValueError:
@@ -191,31 +248,25 @@ class Redactor:
 
         total = 0
         result = text
+        placeholder = self.placeholder
         for name, pattern, replacement in self._patterns:
             if name == "kv_secret":
 
-                def _kv_repl(m: re.Match[str]) -> str:
-                    key_tok = m.group(1)
-                    sep = m.group(2)
-                    full = m.group(0)
-                    val_tok = full[len(key_tok) + len(sep) :]
-                    trailing = m.string[m.end() : m.end() + 1]
-                    if self.placeholder in val_tok or (val_tok + trailing).startswith(
-                        self.placeholder
-                    ):
-                        return full
-                    if val_tok.startswith('"') and val_tok.endswith('"'):
-                        return f'{key_tok}{sep}"{self.placeholder}"'
-                    if val_tok.startswith("'") and val_tok.endswith("'"):
-                        return f"{key_tok}{sep}'{self.placeholder}'"
-                    return f"{key_tok}{sep}{self.placeholder}"
-
-                def _sub_kv(match: re.Match[str]) -> str:
+                def _sub_kv(match: re.Match[str], _ph: str = placeholder) -> str:
                     nonlocal total
-                    replaced = _kv_repl(match)
-                    if replaced != match.group(0):
-                        total += 1
-                    return replaced
+                    key_tok = match.group(1)
+                    sep = match.group(2)
+                    full = match.group(0)
+                    val_tok = full[len(key_tok) + len(sep) :]
+                    trailing = match.string[match.end() : match.end() + 1]
+                    if _ph in val_tok or (val_tok + trailing).startswith(_ph):
+                        return full
+                    total += 1
+                    if val_tok.startswith('"') and val_tok.endswith('"'):
+                        return f'{key_tok}{sep}"{_ph}"'
+                    if val_tok.startswith("'") and val_tok.endswith("'"):
+                        return f"{key_tok}{sep}'{_ph}'"
+                    return f"{key_tok}{sep}{_ph}"
 
                 result = pattern.sub(_sub_kv, result)
             else:

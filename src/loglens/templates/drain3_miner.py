@@ -1,9 +1,9 @@
-"""Drain3-backed online template miner with semantic separation guardrails."""
+"""Drain3-backed online template miner with semantic separation & bounded caching."""
 
 from __future__ import annotations
 
 import re
-from collections import Counter
+from collections import Counter, OrderedDict
 from dataclasses import dataclass, field
 
 from drain3.masking import LogMasker, MaskingInstruction
@@ -20,11 +20,12 @@ _CONFIG_CHANGE_RE = re.compile(
     r"setting\s+updated|feature\s+flag|rollout|env\s+var|reloading\s+config|"
     r"changed\s+from\s+\S+\s+to\s+\S+|->)\b"
 )
+_CONFIG_TRIGGERS = ("config", "setting", "feature", "rollout", "env", "changed", "->")
 
-# Normalized token patterns for extracting positional parameters back from Drain3 templates.
 _PLACEHOLDER_TOKEN_RE = re.compile(r"<(?:[A-Z_]+|\*)>")
+_DURATION_MS_RE = re.compile(r"(\d+(?:\.\d+)?)ms\b", re.IGNORECASE)
+_NUM_SIMPLE_RE = re.compile(r"^-?\d+(?:\.\d+)?(?:ms|s|kb|mb|gb|%)?$", re.IGNORECASE)
 
-# Common semantic error phrase tokens to prevent distinct error causes from collapsing.
 _SEMANTIC_ERROR_KEYWORDS = (
     "timeout",
     "timed out",
@@ -64,17 +65,14 @@ def _extract_semantic_signature(event: ParsedEvent) -> str:
         parts.append("stack:1")
 
     msg_lower = event.message.lower()
-    if _CONFIG_CHANGE_RE.search(msg_lower):
+    if any(t in msg_lower for t in _CONFIG_TRIGGERS) and _CONFIG_CHANGE_RE.search(msg_lower):
         parts.append("cfg:change")
 
-    # Add semantic keyword discriminator when present so distinct failure modes stay split
-    # even when surrounding phrasing matches identically.
     matched_kw = [kw for kw in _SEMANTIC_ERROR_KEYWORDS if kw in msg_lower]
     if matched_kw:
         parts.append("kw:" + ",".join(sorted(matched_kw[:3])))
 
     if not parts:
-        # Bucket by coarse structural domain: HTTP/status-like or default.
         return "default"
     return "|".join(parts)
 
@@ -97,26 +95,11 @@ def _build_drain3_config(cfg: TemplateMinerConfig) -> Drain3CoreConfig:
             "TS",
         ),
         MaskingInstruction(r"\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b", "IP"),
-        MaskingInstruction(
-            r"(?<=request_id=)[^\s,;]+",
-            "ID",
-        ),
-        MaskingInstruction(
-            r"(?<=req_id=)[^\s,;]+",
-            "ID",
-        ),
-        MaskingInstruction(
-            r"(?<=trace_id=)[^\s,;]+",
-            "ID",
-        ),
-        MaskingInstruction(
-            r"(?<=span_id=)[^\s,;]+",
-            "ID",
-        ),
-        MaskingInstruction(
-            r"(?<=job_id=)[^\s,;]+",
-            "ID",
-        ),
+        MaskingInstruction(r"(?<=request_id=)[^\s,;]+", "ID"),
+        MaskingInstruction(r"(?<=req_id=)[^\s,;]+", "ID"),
+        MaskingInstruction(r"(?<=trace_id=)[^\s,;]+", "ID"),
+        MaskingInstruction(r"(?<=span_id=)[^\s,;]+", "ID"),
+        MaskingInstruction(r"(?<=job_id=)[^\s,;]+", "ID"),
         MaskingInstruction(r"\b0x[0-9a-fA-F]+\b", "HEX"),
         MaskingInstruction(r"\b[0-9a-fA-F]{16,}\b", "HEX"),
         MaskingInstruction(
@@ -141,12 +124,10 @@ def _guess_param_name(template: str, slot_idx: int, value: str) -> str:
         if "<*>" not in tok and not _PLACEHOLDER_TOKEN_RE.search(tok):
             continue
         if seen == slot_idx:
-            # Handle key=<*> style.
             if "=" in tok:
                 key_part = tok.split("=", 1)[0].strip(",;:")
                 if key_part:
                     return key_part
-            # Handle <*>ms unit style.
             lower_tok = tok.lower()
             if lower_tok.endswith(("ms", "ns", "us", "µs")):
                 return "duration"
@@ -160,30 +141,73 @@ def _guess_param_name(template: str, slot_idx: int, value: str) -> str:
                     return "duration"
                 if prev in ("status", "http", "code"):
                     return "status_code"
-                if prev in ("port",):
+                if prev == "port":
                     return "port"
                 if prev in ("attempt", "retry", "retries"):
                     return "attempt"
             break
         seen += 1
-    if re.match(r"^-?\d+(?:\.\d+)?(?:ms|s|kb|mb|gb|%)?$", value, re.IGNORECASE):
+    if _NUM_SIMPLE_RE.match(value):
         return f"num_{slot_idx + 1}"
     return f"p{slot_idx + 1}"
 
 
+def _build_param_meta(clean_template: str) -> tuple[bool, list[str]]:
+    """Precompute template metadata for fast parameter naming & duration check."""
+    has_dur_ms = "<*>ms" in clean_template
+    # Precompute base name hints for each placeholder slot.
+    tokens = clean_template.split()
+    slot_names: list[str] = []
+    for idx, tok in enumerate(tokens):
+        if "<*>" not in tok:
+            continue
+        if "=" in tok:
+            key_part = tok.split("=", 1)[0].strip(",;:")
+            if key_part:
+                slot_names.append(key_part)
+                continue
+        lower_tok = tok.lower()
+        if lower_tok.endswith(("ms", "ns", "us", "µs")):
+            slot_names.append("duration")
+        elif lower_tok.endswith(("kb", "mb", "gb", "tb", "bytes")):
+            slot_names.append("size")
+        elif lower_tok.endswith("%"):
+            slot_names.append("percent")
+        elif idx > 0:
+            prev = tokens[idx - 1].lower().strip(":,;")
+            if prev in ("after", "in", "took", "latency"):
+                slot_names.append("duration")
+            elif prev in ("status", "http", "code"):
+                slot_names.append("status_code")
+            elif prev == "port":
+                slot_names.append("port")
+            elif prev in ("attempt", "retry", "retries"):
+                slot_names.append("attempt")
+            else:
+                slot_names.append("")
+        else:
+            slot_names.append("")
+    return has_dur_ms, slot_names
+
+
 def _extract_positional_values(
     miner: Drain3Core,
-    masked_message: str,
+    drain_input: str,
     raw_template: str,
 ) -> list[str]:
     """Use Drain3 parameter extraction to capture concrete dynamic values."""
     try:
-        extracted = miner.extract_parameters(raw_template, masked_message, exact_matching=False)
+        extracted = miner.extract_parameters(raw_template, drain_input, exact_matching=False)
     except Exception:
         return []
     if not extracted:
         return []
     return [str(p.value) for p in extracted]
+
+
+_SKIP_INLINE_KEYS = frozenset(
+    {"level", "service", "app", "host", "namespace", "ns", "pod", "container"}
+)
 
 
 @dataclass
@@ -192,6 +216,8 @@ class _ClusterState:
     template: str
     raw_template: str
     semantic_signature: str
+    has_dur_ms: bool = False
+    slot_names: list[str] = field(default_factory=list)
     count: int = 0
     first_seen: str | None = None
     last_seen: str | None = None
@@ -211,10 +237,29 @@ class _ClusterState:
     request_ids_sample: list[str] = field(default_factory=list)
     trace_ids_sample: list[str] = field(default_factory=list)
     config_change_hint: bool = False
+    # Optional fast compiled regex for extracting dynamic slots from cached templates.
+    fast_extract_re: re.Pattern[str] | None = None
+    fast_extract_failed: bool = False
+
+
+def _compile_template_extractor(raw_template: str) -> re.Pattern[str] | None:
+    """Compile a fast anchored regex matching `raw_template` placeholders directly."""
+    parts = _PLACEHOLDER_TOKEN_RE.split(raw_template)
+    if len(parts) <= 1:
+        return None
+    regex_pieces = [re.escape(parts[0])]
+    for piece in parts[1:]:
+        regex_pieces.append(r"(\S+?)")
+        regex_pieces.append(re.escape(piece))
+    pattern = "^" + "".join(regex_pieces) + "$"
+    try:
+        return re.compile(pattern)
+    except re.error:
+        return None
 
 
 class Drain3TemplateMiner(TemplateMiner):
-    """Drain3-based online miner with semantic bucketing and bounded stats."""
+    """Drain3-based online miner with semantic bucketing & bounded fast-lookup cache."""
 
     def __init__(self, config: TemplateMinerConfig | None = None) -> None:
         self.config = config or TemplateMinerConfig()
@@ -227,6 +272,12 @@ class Drain3TemplateMiner(TemplateMiner):
         self._bucket_miners: dict[str, Drain3Core] = {}
         self._cluster_states: dict[tuple[str, int], _ClusterState] = {}
         self._next_ref_num = 1
+
+        # Bounded cache: (semantic_bucket, masked_message) -> cluster_id.
+        # Safe for Drain3 because once a masked sequence matches a cluster, Drain3
+        # only ever generalizes that cluster; it does not shrink or split it.
+        self._cache_max = max(0, self.config.max_template_cache_entries)
+        self._template_cache: OrderedDict[tuple[str, str], int] = OrderedDict()
 
     def _get_miner(self, bucket: str) -> Drain3Core:
         miner = self._bucket_miners.get(bucket)
@@ -252,45 +303,79 @@ class Drain3TemplateMiner(TemplateMiner):
             state.params[name] = acc
         acc.add(value)
 
-    def ingest(self, event: ParsedEvent) -> MiningMatch:
-        bucket = _extract_semantic_signature(event)
+    def ingest(
+        self,
+        event: ParsedEvent,
+        *,
+        pre_masked: str | None = None,
+        pre_bucket: str | None = None,
+    ) -> MiningMatch:
+        bucket = pre_bucket if pre_bucket is not None else _extract_semantic_signature(event)
         miner = self._get_miner(bucket)
 
         msg = event.message.strip() or event.raw_redacted.strip()
-        # Keep the line fed to Drain3 bounded so huge messages don't blow up prefix trees.
         drain_input = msg[:1024]
-        result = miner.add_log_message(drain_input)
-        cluster_id = int(result["cluster_id"])
-        raw_template = str(result["template_mined"])
-        clean_template = _normalize_template_placeholders(raw_template)
 
-        key = (bucket, cluster_id)
-        state = self._cluster_states.get(key)
-        is_new = False
-        if state is None:
-            is_new = True
-            ref_id = f"E{self._next_ref_num:03d}"
-            self._next_ref_num += 1
-            state = _ClusterState(
-                ref_id=ref_id,
-                template=clean_template,
-                raw_template=raw_template,
-                semantic_signature=bucket,
-                exception_type=event.exception_type,
-                error_code=event.error_code,
-                has_stack_trace=bool(event.stack_trace),
-                config_change_hint=("cfg:change" in bucket),
-            )
-            self._cluster_states[key] = state
+        # Pre-mask once (or reuse worker-computed mask) and probe bounded cache
+        # before running Drain3 tree traversal.
+        cached_cluster_id: int | None = None
+        masked_key: tuple[str, str] | None = None
+        if self._cache_max > 0:
+            masked = pre_masked if pre_masked is not None else self._masker.mask(drain_input)
+            masked_key = (bucket, masked)
+            cached_cluster_id = self._template_cache.get(masked_key)
+            if cached_cluster_id is not None:
+                self._template_cache.move_to_end(masked_key)
+
+        if cached_cluster_id is not None:
+            cluster_id = cached_cluster_id
+            state = self._cluster_states[(bucket, cluster_id)]
+            is_new = False
+            raw_template = state.raw_template
+            clean_template = state.template
         else:
-            state.template = clean_template
-            state.raw_template = raw_template
-            if not state.exception_type and event.exception_type:
-                state.exception_type = event.exception_type
-            if not state.error_code and event.error_code:
-                state.error_code = event.error_code
-            if event.stack_trace:
-                state.has_stack_trace = True
+            result = miner.add_log_message(drain_input)
+            cluster_id = int(result["cluster_id"])
+            raw_template = str(result["template_mined"])
+            clean_template = _normalize_template_placeholders(raw_template)
+            if masked_key is not None:
+                if len(self._template_cache) >= self._cache_max:
+                    self._template_cache.popitem(last=False)
+                self._template_cache[masked_key] = cluster_id
+
+            key = (bucket, cluster_id)
+            state = self._cluster_states.get(key)
+            is_new = state is None
+            if state is None:
+                ref_id = f"E{self._next_ref_num:03d}"
+                self._next_ref_num += 1
+                has_dur_ms, slot_names = _build_param_meta(clean_template)
+                state = _ClusterState(
+                    ref_id=ref_id,
+                    template=clean_template,
+                    raw_template=raw_template,
+                    semantic_signature=bucket,
+                    has_dur_ms=has_dur_ms,
+                    slot_names=slot_names,
+                    exception_type=event.exception_type,
+                    error_code=event.error_code,
+                    has_stack_trace=bool(event.stack_trace),
+                    config_change_hint=("cfg:change" in bucket),
+                )
+                self._cluster_states[key] = state
+            elif raw_template != state.raw_template:
+                state.template = clean_template
+                state.raw_template = raw_template
+                state.has_dur_ms, state.slot_names = _build_param_meta(clean_template)
+                state.fast_extract_re = None
+                state.fast_extract_failed = False
+
+        if not state.exception_type and event.exception_type:
+            state.exception_type = event.exception_type
+        if not state.error_code and event.error_code:
+            state.error_code = event.error_code
+        if event.stack_trace:
+            state.has_stack_trace = True
 
         state.count += 1
         state.severity_counts[event.severity] += 1
@@ -324,31 +409,50 @@ class Drain3TemplateMiner(TemplateMiner):
         self._record_sample(state.trace_ids_sample, event.trace_id, 6)
 
         # Accumulate structured inline key=value parameters.
-        for k, v in event.inline_params.items():
-            if k in ("level", "service", "app", "host", "namespace", "ns", "pod", "container"):
-                continue
-            self._update_param(state, k, v)
+        inline = event.inline_params
+        if inline:
+            for k, v in inline.items():
+                if k in _SKIP_INLINE_KEYS:
+                    continue
+                self._update_param(state, k, v)
 
-        # Also extract key numeric/structured extras from JSON logs (bounded).
-        for k, v in list(event.extra.items())[:10]:
-            if isinstance(v, (int, float, bool)) or (isinstance(v, str) and len(v) <= 80):
-                self._update_param(state, k, str(v))
+        # Extract key numeric/structured extras from JSON logs (bounded).
+        if event.extra:
+            for k, v in list(event.extra.items())[:10]:
+                if isinstance(v, (int, float, bool)) or (isinstance(v, str) and len(v) <= 80):
+                    self._update_param(state, k, str(v))
 
-        # Capture positional dynamic tokens mined by Drain3 (e.g. "3000ms" in "after <*>ms").
-        # Wait: pass unmasked text to extract_parameters so concrete numbers/values are recovered.
-        positional_vals = _extract_positional_values(miner, drain_input, raw_template)
+        # Fast-path parameter extraction using cached compiled regex before Drain3 fallback.
+        positional_vals: list[str] = []
+        if "<*>" in clean_template:
+            if state.fast_extract_re is None and not state.fast_extract_failed:
+                compiled = _compile_template_extractor(raw_template)
+                if compiled is None:
+                    state.fast_extract_failed = True
+                else:
+                    state.fast_extract_re = compiled
+            if state.fast_extract_re is not None:
+                m = state.fast_extract_re.match(drain_input)
+                if m is not None:
+                    positional_vals = list(m.groups())
+                else:
+                    positional_vals = _extract_positional_values(miner, drain_input, raw_template)
+            else:
+                positional_vals = _extract_positional_values(miner, drain_input, raw_template)
+
+        slot_names = state.slot_names
         for idx, pval in enumerate(positional_vals):
-            pname = _guess_param_name(clean_template, idx, pval)
-            # Avoid duplicating inline kv params already accumulated above.
-            if pname in event.inline_params:
+            base_name = slot_names[idx] if idx < len(slot_names) else ""
+            if not base_name:
+                base_name = f"num_{idx + 1}" if _NUM_SIMPLE_RE.match(pval) else f"p{idx + 1}"
+            if base_name in inline:
                 continue
-            self._update_param(state, pname, pval)
+            self._update_param(state, base_name, pval)
 
-        # Track numeric unit values directly if template contains "<*>ms" etc.
-        if "<*>ms" in clean_template and "duration" not in state.params:
-            m = re.search(r"(\d+(?:\.\d+)?)ms\b", drain_input, re.IGNORECASE)
-            if m:
-                self._update_param(state, "duration", f"{m.group(1)}ms")
+        if state.has_dur_ms and "duration" not in state.params:
+            dm = _DURATION_MS_RE.search(drain_input)
+            if dm:
+                self._update_param(state, "duration", f"{dm.group(1)}ms")
 
         return MiningMatch(
             ref_id=state.ref_id,
