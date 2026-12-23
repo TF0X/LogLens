@@ -1,11 +1,15 @@
 # LogLens
 
-Deterministic, model-agnostic, token-efficient log compression engine for AI agents.
+**Deterministic log compression for AI agents and LLM-powered incident investigation.**
 
-LogLens sits between existing log sources (files, `stdin`, Kubernetes/Docker log streams)
-and LLM consumers. It performs deterministic compression locally with **no LLM inference,
-no external AI APIs, and no GPU**, while preserving diagnostic evidence, parameter ranges,
-temporal boundaries, and progressive access to the original redacted logs.
+Reduce LLM context consumption while preserving diagnostic evidence, event frequencies,
+parameter distributions, and on-demand access to original redacted logs.
+
+- Up to **99.999% token reduction** on synthetic compression benchmarks.
+- **98.85% fewer input tokens** in a live DeepSeek API experiment.
+- Up to **10,444 events/sec** measured throughput.
+- **Zero LLM inference** during compression.
+- Local processing with no external AI dependencies.
 
 ## Features
 
@@ -156,6 +160,79 @@ and documented prior to formal publication.
 
 For detailed benchmark tables, fixture runs, Linux VM profiling, and reproduction commands,
 see [benchmarks/README.md](benchmarks/README.md) and [docs/performance.md](docs/performance.md).
+
+## Real-World LLM API Benchmark
+
+### DeepSeek Flash — Raw Logs vs LogLens
+
+Two API requests were executed using the same model, identical diagnostic instructions,
+and 5,000 synthetic application log lines containing a controlled checkout service
+incident. The responses were evaluated against independently verified ground truth.
+
+### Token Consumption & Performance
+
+| Metric | Raw Logs | LogLens | Improvement |
+| --- | ---: | ---: | ---: |
+| Input Tokens | 178,750 | 2,058 | **98.85%** |
+| Output Tokens | 777 | 659 | 15.19% |
+| Total Tokens | 179,527 | 2,717 | **98.49%** |
+| API Response Time | 7.58s | 4.84s | **36.15%** |
+| Local Processing | — | 5.06s | — |
+| End-to-End Time | 7.58s | 9.89s | 30.47% slower |
+
+```mermaid
+xychart-beta horizontal
+    title "API Input Token Consumption"
+    x-axis ["Raw Logs", "LogLens"]
+    y-axis "Tokens" 0 --> 180000
+    bar [178750, 2058]
+```
+
+**86.86× smaller API input with the same likely root cause identified.**
+
+### Diagnostic Evidence Retention
+
+| Diagnostic Evidence | Ground Truth | Raw Logs | LogLens |
+| --- | --- | --- | --- |
+| Affected Endpoint | POST /checkout | ✅ | ✅ |
+| HTTP Error | 503 | ✅ | ✅ |
+| Affected Shard | east-b | ✅ | ✅ |
+| Timeout | 1,500 ms | ✅ | ✅ |
+| Failed Requests | 64 | ❌ 47 | ✅ 64 |
+| Failure Rate | 6.4% | ❌ <5% | ✅ 6.4% |
+| Configuration Change | 40 → 4 | ✅ | ✅ |
+| Rollback | 4 → 40 | ✅ | ✅ |
+| Incident Window | 14:04–14:05:30 | ✅ | ❌ Unknown |
+| Failures During Spike | 60 | ❌ ~45 | ❌ Unknown |
+| Post-Rollback Failures | 2 | ❌ None | ⚠️ Detected, unquantified |
+| Likely Root Cause | Configuration regression | ✅ | ✅ |
+
+### Key Findings
+
+- **98.85% reduction** in API input tokens.
+- **36.15% reduction** in API response time.
+- Both approaches identified the likely root cause.
+- Raw-input analysis undercounted failed requests by 26.6%.
+- LogLens preserved exact aggregate failure counts and failure rates.
+- Temporal aggregation lost the distribution required to reconstruct the incident spike.
+- Local preprocessing increased overall execution time for this workload.
+
+### Planned Improvements
+
+| Priority | Capability | Objective |
+| --- | --- | --- |
+| P0 | Temporal Histograms | Preserve incident spikes and event distribution |
+| P0 | Identifier Correlation | Reconstruct cross-service request flows |
+| P0 | Anomaly Detection | Identify deviations from baseline |
+| P0 | Processing Optimization | Reduce preprocessing latency |
+| P1 | Configuration Correlation | Associate incidents with configuration changes |
+| P1 | Recovery Detection | Identify recovery and residual failures |
+
+> **Benchmark limitations**
+>
+> Results represent a single controlled synthetic incident using live API requests. They do
+> not establish general diagnostic accuracy, production performance, or guaranteed cost
+> savings. Additional workloads, repeated trials, and model comparisons are required.
 
 ## Example Output
 
