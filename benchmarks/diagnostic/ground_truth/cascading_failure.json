@@ -1,0 +1,18 @@
+{
+  "scenario": "cascading_failure",
+  "has_incident": true,
+  "incident_window_start": "2026-12-20T11:33:42.000Z",
+  "incident_window_end": "2026-12-20T11:35:12.000Z",
+  "unique_failed_requests": 30,
+  "expected_keywords": [
+    "503",
+    "timeout"
+  ],
+  "has_config_change": false,
+  "expected_config_param": null,
+  "expected_config_before": null,
+  "expected_config_after": null,
+  "has_rollback": false,
+  "expects_correlation": true,
+  "expected_recovery": "RECOVERED"
+}

@@ -20,7 +20,7 @@ ParameterCategory = Literal[
 
 
 class DetailLevel(IntEnum):
-    """Adaptive multi-resolution detail levels (Phase 1 uses L0-L3)."""
+    """Adaptive multi-resolution detail levels (L0-L5)."""
 
     L0_OMITTED = 0
     L1_REF_COUNT = 1
@@ -129,6 +129,12 @@ class EventCluster(BaseModel):
     trace_ids_sample: list[str] = Field(default_factory=list)
     config_change_hint: bool = False
     detail_level: DetailLevel = DetailLevel.L3_SAMPLES_AND_STATS
+    # Additive Phase 2 diagnostic fields (None/0 when disabled).
+    temporal: dict[str, Any] | None = None
+    stack_summary: dict[str, Any] | None = None
+    anomaly_score: float = 0.0
+    correlation_degree: int = 0
+    has_recovery_event: bool = False
 
 
 class TokenizerInfo(BaseModel):
@@ -167,7 +173,7 @@ class CompressionMetadata(BaseModel):
     warnings: list[str] = Field(default_factory=list)
     observed_facts_note: str = (
         "Counts, timestamps, templates, parameter ranges, and references are observed directly "
-        "from ingested logs. Phase 1 does not infer causal relationships."
+        "from ingested logs. Temporal correlations do not prove causation."
     )
 
 
@@ -232,3 +238,12 @@ class CompressionPayload(BaseModel):
     clusters: list[EventCluster]
     omitted_refs: list[tuple[str, int]] = Field(default_factory=list)
     expand_hint: str = "Use `loglens expand <REF> --session <SESSION_ID>` to retrieve originals."
+    # Additive Phase 2 diagnostic sections (empty/None when disabled).
+    relationships: list[dict[str, Any]] = Field(default_factory=list)
+    anomalies: list[dict[str, Any]] = Field(default_factory=list)
+    config_changes: list[dict[str, Any]] = Field(default_factory=list)
+    stack_summaries: list[dict[str, Any]] = Field(default_factory=list)
+    recovery: dict[str, Any] | None = None
+    unique_failed_requests: int | None = None
+    total_unique_requests: int | None = None
+    baseline_info: dict[str, Any] | None = None

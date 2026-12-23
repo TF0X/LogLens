@@ -11,10 +11,20 @@ from pydantic import BaseModel, Field
 OutputFormat = Literal["llm", "text", "json"]
 TokenizerName = Literal["o200k_base", "cl100k_base", "approx"]
 
+# Files smaller than this threshold stay single-worker under `--workers auto`
+# to avoid multiprocessing spawn overhead dominating runtime.
+AUTO_MP_MIN_FILE_BYTES = 1_048_576  # 1 MiB
 
-def resolve_worker_count(workers: int | Literal["auto"]) -> int:
-    """Resolve worker count (`auto` uses available CPUs capped sensibly at 8)."""
+
+def resolve_worker_count(
+    workers: int | Literal["auto"],
+    *,
+    file_size_bytes: int | None = None,
+) -> int:
+    """Resolve worker count (`auto` uses 1 worker for small files, else capped at 8)."""
     if workers == "auto":
+        if file_size_bytes is not None and file_size_bytes < AUTO_MP_MIN_FILE_BYTES:
+            return 1
         return max(1, min(os.cpu_count() or 1, 8))
     return max(1, int(workers))
 
@@ -82,16 +92,15 @@ class PerformanceConfig(BaseModel):
     tokenizer_cache_entries: int | None = Field(default=None, ge=0, le=500_000)
     start_method: Literal["spawn", "fork", "auto"] = "auto"
 
-    def resolved_workers(self) -> int:
-        return resolve_worker_count(self.workers)
+    def resolved_workers(self, *, file_size_bytes: int | None = None) -> int:
+        return resolve_worker_count(self.workers, file_size_bytes=file_size_bytes)
 
-    def resolved_max_in_flight(self) -> int:
+    def resolved_max_in_flight(self, *, file_size_bytes: int | None = None) -> int:
         if self.max_in_flight_batches is not None:
             return self.max_in_flight_batches
-        w = self.resolved_workers()
+        w = self.resolved_workers(file_size_bytes=file_size_bytes)
         if w <= 1:
             return 2
-        # Scale bounded in-flight queue modestly with memory budget & worker count.
         mem_cap = max(2, min(16, self.memory_limit_mib // 128))
         return max(w, min(w * 2, mem_cap))
 
@@ -107,13 +116,55 @@ class PerformanceConfig(BaseModel):
         return 65_536
 
     def resolved_sqlite_cache_mib(self, requested: int) -> int:
-        # Allocate up to ~12% of the target memory budget to SQLite page cache.
         budget_share = max(8, min(256, self.memory_limit_mib // 8))
         return (
             min(requested, budget_share)
             if requested > budget_share
             else max(requested, budget_share)
         )
+
+
+class TemporalConfig(BaseModel):
+    """Per-template temporal histogram, burst, and recovery settings (Phase 2)."""
+
+    enabled: bool = False
+    max_buckets: int = Field(default=24, ge=4, le=128)
+    burst_z_threshold: float = Field(default=2.0, gt=0.0, le=10.0)
+    min_quiet_buckets: int = Field(default=2, ge=1, le=20)
+    min_recovery_buckets: int = Field(default=2, ge=1, le=10)
+
+
+class CorrelationConfig(BaseModel):
+    """Identifier correlation and configuration-change association settings (Phase 2)."""
+
+    enabled: bool = False
+    max_cache_entries: int = Field(default=10_000, ge=64, le=200_000)
+    config_window_seconds: int = Field(default=300, ge=1, le=86_400)
+    max_relationships: int = Field(default=20, ge=1, le=100)
+    max_config_changes: int = Field(default=20, ge=1, le=100)
+
+
+class AnomalyConfig(BaseModel):
+    """Deterministic statistical anomaly detection settings (Phase 2)."""
+
+    enabled: bool = False
+    baseline_path: Path | None = None
+    baseline_fingerprint: str | None = None
+    min_samples: int = Field(default=5, ge=2, le=1000)
+    mad_threshold: float = Field(default=3.5, gt=0.0, le=20.0)
+    iqr_multiplier: float = Field(default=1.5, gt=0.0, le=10.0)
+    spike_ratio_threshold: float = Field(default=3.0, gt=1.0, le=100.0)
+    latency_increase_ratio: float = Field(default=1.5, gt=1.0, le=20.0)
+    error_rate_increase_pp: float = Field(default=5.0, gt=0.0, le=100.0)
+
+
+class StackTraceConfig(BaseModel):
+    """Stack trace fingerprinting and frame-folding settings (Phase 2)."""
+
+    enabled: bool = False
+    max_unique_traces_per_cluster: int = Field(default=32, ge=1, le=256)
+    framework_prefixes: list[str] | None = None
+    app_prefixes: list[str] = Field(default_factory=list)
 
 
 class LogLensConfig(BaseModel):
@@ -130,13 +181,25 @@ class LogLensConfig(BaseModel):
     templates: TemplateMinerConfig = Field(default_factory=TemplateMinerConfig)
     evidence: EvidenceStoreConfig = Field(default_factory=EvidenceStoreConfig)
     performance: PerformanceConfig = Field(default_factory=PerformanceConfig)
+    temporal: TemporalConfig = Field(default_factory=TemporalConfig)
+    correlation: CorrelationConfig = Field(default_factory=CorrelationConfig)
+    anomaly: AnomalyConfig = Field(default_factory=AnomalyConfig)
+    stack_traces: StackTraceConfig = Field(default_factory=StackTraceConfig)
+
+    def has_phase2_features(self) -> bool:
+        return (
+            self.temporal.enabled
+            or self.correlation.enabled
+            or self.anomaly.enabled
+            or self.stack_traces.enabled
+        )
 
     def canonical_dict(self) -> dict[str, object]:
         """Return a deterministic dictionary suitable for session-ID hashing.
 
-        Excludes execution-only performance tuning (`workers`, `batch_size`,
-        `memory_limit_mib`, etc.) so single-worker and multi-worker runs produce
-        identical session IDs and identical output for the same input and config.
+        Preserves identical Phase 1 session IDs when all Phase 2 flags are off,
+        and includes analysis-affecting Phase 2 config and baseline fingerprints
+        whenever enabled.
         """
         data = self.model_dump(mode="json")
         data.pop("session_id", None)
@@ -152,4 +215,14 @@ class LogLensConfig(BaseModel):
         templates = data.get("templates")
         if isinstance(templates, dict):
             templates.pop("max_template_cache_entries", None)
+
+        # Only include Phase 2 sections when enabled so Phase 1 session IDs stay stable.
+        for key in ("temporal", "correlation", "anomaly", "stack_traces"):
+            section = data.get(key)
+            if isinstance(section, dict) and not section.get("enabled", False):
+                data.pop(key, None)
+        anom = data.get("anomaly")
+        if isinstance(anom, dict):
+            # Hash baseline by content fingerprint rather than ephemeral filesystem path.
+            anom.pop("baseline_path", None)
         return data

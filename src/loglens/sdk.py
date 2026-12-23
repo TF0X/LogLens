@@ -103,13 +103,20 @@ def compress(
     memory_limit_mib: int = 512,
     max_in_flight_batches: int | None = None,
     db_batch_size: int = 5000,
+    temporal: bool = False,
+    correlate: bool = False,
+    anomalies: bool = False,
+    fold_stacktraces: bool = False,
+    baseline: str | Path | None = None,
     config: LogLensConfig | None = None,
 ) -> CompressionResult:
     """Compress logs from a file path, stdin/binary stream, or line iterable.
 
     All existing Phase 1 arguments remain backward-compatible; parallel execution
-    controls are optional keyword arguments.
+    and Phase 2 diagnostic flags are optional keyword arguments.
     """
+    from loglens.config import AnomalyConfig, CorrelationConfig, StackTraceConfig, TemporalConfig
+
     if config is not None:
         cfg = config.model_copy(deep=True)
     else:
@@ -130,6 +137,13 @@ def compress(
                 memory_limit_mib=memory_limit_mib,
                 max_in_flight_batches=max_in_flight_batches,
             ),
+            temporal=TemporalConfig(enabled=temporal or anomalies),
+            correlation=CorrelationConfig(enabled=correlate),
+            anomaly=AnomalyConfig(
+                enabled=anomalies or (baseline is not None),
+                baseline_path=Path(baseline) if baseline else None,
+            ),
+            stack_traces=StackTraceConfig(enabled=fold_stacktraces),
         )
 
     pipeline = CompressionPipeline(config=cfg)

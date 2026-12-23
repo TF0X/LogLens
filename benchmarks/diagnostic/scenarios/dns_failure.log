@@ -1,0 +1,269 @@
+2026-12-20T11:26:09.362Z WARN cache-svc: Cache miss ratio elevated pct=19% request_id=bg-00000
+2026-12-20T11:24:26.632Z INFO api-gateway: GET /health status=200 latency=6ms request_id=bg-00001
+2026-12-20T11:22:02.405Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00002
+2026-12-20T11:18:52.548Z INFO api-gateway: GET /health status=200 latency=15ms request_id=bg-00003
+2026-12-20T11:26:23.299Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00004
+2026-12-20T11:19:40.428Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00014
+2026-12-20T11:22:55.687Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00005
+2026-12-20T11:25:26.876Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00013
+2026-12-20T11:21:52.652Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00012
+2026-12-20T11:21:01.602Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00010
+2026-12-20T11:18:25.528Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00007
+2026-12-20T11:21:44.314Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00011
+2026-12-20T11:22:44.411Z INFO api-gateway: GET /health status=200 latency=13ms request_id=bg-00008
+2026-12-20T11:27:58.471Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00006
+2026-12-20T11:20:20.595Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00009
+2026-12-20T11:26:12.653Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00015
+2026-12-20T11:21:44.774Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00016
+2026-12-20T11:20:55.446Z INFO api-gateway: GET /health status=200 latency=28ms request_id=bg-00017
+2026-12-20T11:22:55.703Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00018
+2026-12-20T11:18:35.041Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00019
+2026-12-20T11:20:28.411Z INFO api-gateway: GET /health status=200 latency=13ms request_id=bg-00020
+2026-12-20T11:19:26.725Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00021
+2026-12-20T11:22:37.248Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00022
+2026-12-20T11:26:04.359Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00023
+2026-12-20T11:19:40.557Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00024
+2026-12-20T11:21:56.195Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00025
+2026-12-20T11:25:58.540Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00026
+2026-12-20T11:21:21.762Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00027
+2026-12-20T11:19:55.908Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00028
+2026-12-20T11:23:36.926Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00029
+2026-12-20T11:21:26.336Z WARN cache-svc: Cache miss ratio elevated pct=20% request_id=bg-00030
+2026-12-20T11:21:59.032Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00031
+2026-12-20T11:21:26.138Z INFO api-gateway: GET /health status=200 latency=13ms request_id=bg-00032
+2026-12-20T11:21:12.921Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00033
+2026-12-20T11:24:29.050Z INFO api-gateway: GET /health status=200 latency=6ms request_id=bg-00034
+2026-12-20T11:22:50.906Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00035
+2026-12-20T11:20:05.091Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00036
+2026-12-20T11:26:24.399Z INFO api-gateway: GET /health status=200 latency=28ms request_id=bg-00037
+2026-12-20T11:18:15.275Z INFO api-gateway: GET /health status=200 latency=11ms request_id=bg-00038
+2026-12-20T11:24:37.674Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00039
+2026-12-20T11:18:47.631Z INFO api-gateway: GET /health status=200 latency=21ms request_id=bg-00040
+2026-12-20T11:22:03.566Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00041
+2026-12-20T11:18:35.916Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00042
+2026-12-20T11:20:35.776Z INFO api-gateway: GET /health status=200 latency=13ms request_id=bg-00043
+2026-12-20T11:22:23.376Z INFO api-gateway: GET /health status=200 latency=28ms request_id=bg-00044
+2026-12-20T11:19:02.101Z INFO api-gateway: GET /health status=200 latency=10ms request_id=bg-00045
+2026-12-20T11:19:26.851Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00046
+2026-12-20T11:26:23.080Z INFO api-gateway: GET /health status=200 latency=6ms request_id=bg-00047
+2026-12-20T11:20:36.037Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00048
+2026-12-20T11:25:58.179Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00049
+2026-12-20T11:21:21.473Z INFO api-gateway: GET /health status=200 latency=6ms request_id=bg-00050
+2026-12-20T11:19:43.603Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00051
+2026-12-20T11:19:16.447Z INFO api-gateway: GET /health status=200 latency=6ms request_id=bg-00052
+2026-12-20T11:24:45.988Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00053
+2026-12-20T11:23:04.492Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00054
+2026-12-20T11:22:06.472Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00055
+2026-12-20T11:18:40.950Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00056
+2026-12-20T11:22:50.523Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00057
+2026-12-20T11:18:53.437Z INFO api-gateway: GET /health status=200 latency=23ms request_id=bg-00058
+2026-12-20T11:20:05.285Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00059
+2026-12-20T11:23:29.166Z WARN cache-svc: Cache miss ratio elevated pct=16% request_id=bg-00060
+2026-12-20T11:24:26.905Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00061
+2026-12-20T11:18:49.119Z INFO api-gateway: GET /health status=200 latency=28ms request_id=bg-00062
+2026-12-20T11:25:42.220Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00063
+2026-12-20T11:19:58.797Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00064
+2026-12-20T11:21:39.325Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00065
+2026-12-20T11:27:17.271Z INFO api-gateway: GET /health status=200 latency=19ms request_id=bg-00066
+2026-12-20T11:21:29.896Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00067
+2026-12-20T11:20:05.650Z INFO api-gateway: GET /health status=200 latency=28ms request_id=bg-00068
+2026-12-20T11:20:45.521Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00069
+2026-12-20T11:26:15.740Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00070
+2026-12-20T11:26:00.681Z INFO api-gateway: GET /health status=200 latency=10ms request_id=bg-00071
+2026-12-20T11:24:12.945Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00072
+2026-12-20T11:23:42.177Z INFO api-gateway: GET /health status=200 latency=23ms request_id=bg-00073
+2026-12-20T11:25:18.490Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00074
+2026-12-20T11:19:24.046Z INFO api-gateway: GET /health status=200 latency=19ms request_id=bg-00075
+2026-12-20T11:21:59.360Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00076
+2026-12-20T11:25:02.261Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00077
+2026-12-20T11:24:22.317Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00078
+2026-12-20T11:21:47.377Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00079
+INFO api-gateway: Healthcheck ok status=200 request_id=bg-00080
+2026-12-20T11:24:29.532Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00081
+2026-12-20T11:23:12.815Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00082
+2026-12-20T11:21:34.347Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00083
+2026-12-20T11:25:18.817Z INFO api-gateway: GET /health status=200 latency=23ms request_id=bg-00084
+2026-12-20T11:20:21.824Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00085
+2026-12-20T11:24:08.215Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00086
+2026-12-20T11:20:30.438Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00087
+2026-12-20T11:25:57.799Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00088
+2026-12-20T11:26:06.648Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00089
+2026-12-20T11:25:22.731Z WARN cache-svc: Cache miss ratio elevated pct=24% request_id=bg-00090
+2026-12-20T11:26:43.502Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00091
+2026-12-20T11:23:50.109Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00092
+2026-12-20T11:27:53.025Z INFO api-gateway: GET /health status=200 latency=19ms request_id=bg-00093
+2026-12-20T11:18:35.969Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00094
+2026-12-20T11:18:05.946Z INFO api-gateway: GET /health status=200 latency=23ms request_id=bg-00095
+2026-12-20T11:22:37.928Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00096
+2026-12-20T11:26:04.293Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00097
+2026-12-20T11:25:23.495Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00098
+2026-12-20T11:26:22.475Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00099
+2026-12-20T11:25:47.715Z INFO api-gateway: GET /health status=200 latency=11ms request_id=bg-00100
+2026-12-20T11:23:15.965Z INFO api-gateway: GET /health status=200 latency=21ms request_id=bg-00101
+2026-12-20T11:25:44.634Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00102
+2026-12-20T11:24:13.447Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00103
+2026-12-20T11:20:19.075Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00104
+2026-12-20T11:18:56.065Z INFO api-gateway: GET /health status=200 latency=15ms request_id=bg-00105
+2026-12-20T11:20:11.351Z INFO api-gateway: GET /health status=200 latency=13ms request_id=bg-00106
+2026-12-20T11:27:58.372Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00107
+2026-12-20T11:27:23.470Z INFO api-gateway: GET /health status=200 latency=23ms request_id=bg-00108
+2026-12-20T11:21:13.766Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00109
+2026-12-20T11:27:44.080Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00110
+2026-12-20T11:26:24.759Z INFO api-gateway: GET /health status=200 latency=12ms request_id=bg-00111
+2026-12-20T11:27:16.634Z INFO api-gateway: GET /health status=200 latency=19ms request_id=bg-00112
+2026-12-20T11:23:07.683Z INFO api-gateway: GET /health status=200 latency=11ms request_id=bg-00113
+2026-12-20T11:26:19.234Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00114
+2026-12-20T11:26:12.493Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00115
+2026-12-20T11:20:11.663Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00116
+2026-12-20T11:18:15.940Z INFO api-gateway: GET /health status=200 latency=15ms request_id=bg-00117
+2026-12-20T11:22:09.199Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00118
+2026-12-20T11:27:22.881Z INFO api-gateway: GET /health status=200 latency=21ms request_id=bg-00119
+2026-12-20T11:20:21.640Z WARN cache-svc: Cache miss ratio elevated pct=23% request_id=bg-00120
+2026-12-20T11:26:51.674Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00121
+2026-12-20T11:22:04.149Z INFO api-gateway: GET /health status=200 latency=28ms request_id=bg-00122
+2026-12-20T11:25:00.802Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00123
+2026-12-20T11:18:31.423Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00124
+2026-12-20T11:24:08.621Z INFO api-gateway: GET /health status=200 latency=21ms request_id=bg-00125
+2026-12-20T11:20:21.531Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00126
+2026-12-20T11:23:12.362Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00127
+2026-12-20T11:24:48.372Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00128
+2026-12-20T11:27:45.312Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00129
+2026-12-20T11:21:29.341Z INFO api-gateway: GET /health status=200 latency=28ms request_id=bg-00130
+2026-12-20T11:25:13.715Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00131
+2026-12-20T11:26:25.817Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00132
+2026-12-20T11:20:36.970Z INFO api-gateway: GET /health status=200 latency=6ms request_id=bg-00133
+2026-12-20T11:18:40.598Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00134
+2026-12-20T11:20:31.163Z INFO api-gateway: GET /health status=200 latency=13ms request_id=bg-00135
+2026-12-20T11:20:11.267Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00136
+2026-12-20T11:25:36.578Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00137
+2026-12-20T11:26:47.780Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00138
+2026-12-20T11:26:39.850Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00139
+2026-12-20T11:20:18.176Z INFO api-gateway: GET /health status=200 latency=10ms request_id=bg-00140
+2026-12-20T11:22:37.573Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00141
+2026-12-20T11:24:19.310Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00142
+2026-12-20T11:18:03.087Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00143
+2026-12-20T11:26:46.425Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00144
+2026-12-20T11:21:13.697Z INFO api-gateway: GET /health status=200 latency=23ms request_id=bg-00145
+2026-12-20T11:20:43.805Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00146
+2026-12-20T11:20:32.692Z INFO api-gateway: GET /health status=200 latency=19ms request_id=bg-00147
+2026-12-20T11:20:46.626Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00148
+2026-12-20T11:25:25.252Z INFO api-gateway: GET /health status=200 latency=12ms request_id=bg-00149
+2026-12-20T11:21:19.945Z WARN cache-svc: Cache miss ratio elevated pct=19% request_id=bg-00150
+2026-12-20T11:19:21.028Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00151
+2026-12-20T11:20:38.843Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00152
+2026-12-20T11:22:02.426Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00153
+2026-12-20T11:22:42.964Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00154
+2026-12-20T11:21:16.858Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00155
+2026-12-20T11:21:47.748Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00156
+2026-12-20T11:25:58.907Z INFO api-gateway: GET /health status=200 latency=12ms request_id=bg-00157
+2026-12-20T11:18:37.203Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00158
+2026-12-20T11:22:45.945Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00159
+2026-12-20T11:21:52.098Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00160
+2026-12-20T11:20:50.821Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00161
+2026-12-20T11:20:22.223Z INFO api-gateway: GET /health status=200 latency=19ms request_id=bg-00162
+2026-12-20T11:22:57.911Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00163
+2026-12-20T11:21:14.961Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00164
+2026-12-20T11:23:00.895Z INFO api-gateway: GET /health status=200 latency=28ms request_id=bg-00165
+2026-12-20T11:26:15.247Z INFO api-gateway: GET /health status=200 latency=12ms request_id=bg-00166
+2026-12-20T11:20:22.465Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00167
+2026-12-20T11:18:18.645Z INFO api-gateway: GET /health status=200 latency=6ms request_id=bg-00168
+2026-12-20T11:20:46.273Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00169
+2026-12-20T11:22:30.730Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00170
+2026-12-20T11:20:25.684Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00171
+2026-12-20T11:26:26.704Z INFO api-gateway: GET /health status=200 latency=13ms request_id=bg-00172
+2026-12-20T11:20:22.090Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00173
+2026-12-20T11:23:59.383Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00174
+2026-12-20T11:26:01.490Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00175
+2026-12-20T11:21:19.931Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00176
+2026-12-20T11:22:35.228Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00177
+2026-12-20T11:23:02.244Z INFO api-gateway: GET /health status=200 latency=23ms request_id=bg-00178
+2026-12-20T11:18:45.736Z INFO api-gateway: GET /health status=200 latency=21ms request_id=bg-00179
+2026-12-20T11:19:16.440Z WARN cache-svc: Cache miss ratio elevated pct=22% request_id=bg-00180
+2026-12-20T11:24:32.378Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00181
+2026-12-20T11:21:41.464Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00182
+2026-12-20T11:20:47.932Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00183
+2026-12-20T11:25:32.165Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00184
+2026-12-20T11:23:04.328Z INFO api-gateway: GET /health status=200 latency=19ms request_id=bg-00185
+2026-12-20T11:21:03.150Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00186
+2026-12-20T11:22:44.449Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00187
+2026-12-20T11:27:45.922Z INFO api-gateway: GET /health status=200 latency=23ms request_id=bg-00188
+2026-12-20T11:23:00.910Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00189
+2026-12-20T11:26:15.978Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00190
+2026-12-20T11:18:16.935Z INFO api-gateway: GET /health status=200 latency=12ms request_id=bg-00191
+2026-12-20T11:26:09.119Z INFO api-gateway: GET /health status=200 latency=21ms request_id=bg-00192
+2026-12-20T11:25:28.588Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00193
+2026-12-20T11:19:38.235Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00194
+2026-12-20T11:20:48.175Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00195
+2026-12-20T11:18:30.967Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00196
+2026-12-20T11:22:49.915Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00197
+2026-12-20T11:26:08.403Z INFO api-gateway: GET /health status=200 latency=13ms request_id=bg-00198
+2026-12-20T11:18:43.445Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00199
+2026-12-20T11:21:26.138Z INFO api-gateway: GET /health status=200 latency=13ms request_id=bg-00200
+2026-12-20T11:21:00.324Z INFO api-gateway: GET /health status=200 latency=10ms request_id=bg-00201
+2026-12-20T11:22:11.723Z INFO api-gateway: GET /health status=200 latency=15ms request_id=bg-00202
+2026-12-20T11:19:59.013Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00203
+2026-12-20T11:24:22.551Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00204
+2026-12-20T11:24:22.329Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00205
+2026-12-20T11:19:03.836Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00206
+2026-12-20T11:18:02.514Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00207
+2026-12-20T11:23:56.753Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00208
+2026-12-20T11:21:51.677Z INFO api-gateway: GET /health status=200 latency=21ms request_id=bg-00209
+2026-12-20T11:21:47.782Z WARN cache-svc: Cache miss ratio elevated pct=22% request_id=bg-00210
+2026-12-20T11:22:53.925Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00211
+2026-12-20T11:24:22.729Z INFO api-gateway: GET /health status=200 latency=13ms request_id=bg-00212
+2026-12-20T11:23:45.051Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00213
+2026-12-20T11:22:21.509Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00214
+2026-12-20T11:24:13.820Z INFO api-gateway: GET /health status=200 latency=28ms request_id=bg-00215
+2026-12-20T11:23:22.387Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00216
+2026-12-20T11:26:02.109Z INFO api-gateway: GET /health status=200 latency=6ms request_id=bg-00217
+2026-12-20T11:27:44.074Z INFO api-gateway: GET /health status=200 latency=15ms request_id=bg-00218
+2026-12-20T11:24:27.534Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00219
+2026-12-20T11:20:58.052Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00220
+2026-12-20T11:21:48.911Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00221
+2026-12-20T11:18:27.591Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00222
+2026-12-20T11:25:16.007Z INFO api-gateway: GET /health status=200 latency=6ms request_id=bg-00223
+2026-12-20T11:23:53.750Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00224
+2026-12-20T11:27:26.968Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00225
+2026-12-20T11:20:23.872Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00226
+2026-12-20T11:24:50.776Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00227
+2026-12-20T11:18:30.161Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00228
+2026-12-20T11:26:10.444Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00229
+2026-12-20T11:24:47.023Z INFO api-gateway: GET /health status=200 latency=11ms request_id=bg-00230
+2026-12-20T11:24:05.431Z INFO api-gateway: GET /health status=200 latency=23ms request_id=bg-00231
+2026-12-20T11:25:22.197Z INFO api-gateway: GET /health status=200 latency=23ms request_id=bg-00232
+2026-12-20T11:21:45.509Z INFO api-gateway: GET /health status=200 latency=12ms request_id=bg-00233
+2026-12-20T11:19:54.894Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00234
+2026-12-20T11:19:40.835Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00235
+2026-12-20T11:19:13.818Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00236
+2026-12-20T11:19:30.181Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00237
+2026-12-20T11:26:38.723Z INFO api-gateway: GET /health status=200 latency=19ms request_id=bg-00238
+2026-12-20T11:22:30.080Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00239
+2026-12-20T11:18:20.000Z INFO docs-svc: Configuration changed from theme=light to theme=dark
+2026-12-20T11:21:08.000Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-000
+2026-12-20T11:21:10.678Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-001
+2026-12-20T11:21:13.357Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-002
+2026-12-20T11:21:16.035Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-003
+2026-12-20T11:21:18.714Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-004
+2026-12-20T11:21:21.392Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-005
+2026-12-20T11:21:24.071Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-006
+2026-12-20T11:21:26.750Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-007
+2026-12-20T11:21:29.428Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-008
+2026-12-20T11:21:32.107Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-009
+2026-12-20T11:21:34.785Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-010
+2026-12-20T11:21:37.464Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-011
+2026-12-20T11:21:40.142Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-012
+2026-12-20T11:21:42.821Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-013
+2026-12-20T11:21:45.500Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-014
+2026-12-20T11:21:48.178Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-015
+2026-12-20T11:21:50.857Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-016
+2026-12-20T11:21:53.535Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-017
+2026-12-20T11:21:56.214Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-018
+2026-12-20T11:21:58.892Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-019
+2026-12-20T11:22:01.571Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-020
+2026-12-20T11:22:04.250Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-021
+2026-12-20T11:22:06.928Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-022
+2026-12-20T11:22:09.607Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-023
+2026-12-20T11:22:12.285Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-024
+2026-12-20T11:22:14.964Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-025
+2026-12-20T11:22:17.642Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-026
+2026-12-20T11:22:20.321Z ERROR orders-svc: DNS resolution failed for payments.internal error_code=EAI_AGAIN request_id=dns-027

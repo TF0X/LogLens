@@ -29,7 +29,7 @@ from loglens.models import (
 )
 from loglens.redaction import Redactor
 
-_SCHEMA_VERSION = 2
+_SCHEMA_VERSION = 3
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (
@@ -117,6 +117,18 @@ CREATE TABLE IF NOT EXISTS events (
 
 CREATE INDEX IF NOT EXISTS idx_events_storage_ref ON events(storage_id, ref_id, seq);
 CREATE INDEX IF NOT EXISTS idx_events_storage_ts ON events(storage_id, timestamp);
+
+CREATE TABLE IF NOT EXISTS session_insights (
+    storage_id INTEGER PRIMARY KEY,
+    temporal_json TEXT NOT NULL DEFAULT '{}',
+    correlations_json TEXT NOT NULL DEFAULT '{}',
+    anomalies_json TEXT NOT NULL DEFAULT '{}',
+    config_changes_json TEXT NOT NULL DEFAULT '[]',
+    recovery_json TEXT NOT NULL DEFAULT '{}',
+    stack_summaries_json TEXT NOT NULL DEFAULT '[]',
+    baseline_json TEXT NOT NULL DEFAULT '{}',
+    FOREIGN KEY (storage_id) REFERENCES sessions(storage_id) ON DELETE CASCADE
+);
 """
 
 _INSERT_EVENT_SQL = """
@@ -916,6 +928,260 @@ class SQLiteEvidenceStore(EvidenceStoreBase):
             (max(1, limit),),
         ).fetchall()
         return [dict(r) for r in rows]
+
+    def compute_correlations(
+        self,
+        storage_id: int,
+        *,
+        max_relationships: int = 20,
+    ) -> dict[str, Any]:
+        """Run indexed SQLite correlation analysis without loading all IDs into RAM."""
+        from loglens.correlation.relationships import compute_correlations_from_sqlite
+
+        self.flush_events()
+        return compute_correlations_from_sqlite(
+            self._conn, storage_id, max_relationships=max_relationships
+        )
+
+    def save_session_insights(
+        self,
+        session_id: str,
+        insights: dict[str, Any],
+        *,
+        storage_id: int | None = None,
+    ) -> None:
+        """Persist Phase 2 diagnostic insights keyed by immutable `storage_id`."""
+        sid = self._resolve_storage_id(session_id, storage_id)
+        if sid is None:
+            raise SessionNotFoundError(f"Session not found: {session_id}")
+        self._conn.execute(
+            """
+            INSERT OR REPLACE INTO session_insights (
+                storage_id, temporal_json, correlations_json, anomalies_json,
+                config_changes_json, recovery_json, stack_summaries_json, baseline_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                sid,
+                json.dumps(insights.get("temporal", {}), sort_keys=True),
+                json.dumps(insights.get("correlations", {}), sort_keys=True),
+                json.dumps(insights.get("anomalies", {}), sort_keys=True),
+                json.dumps(insights.get("config_changes", []), sort_keys=True),
+                json.dumps(insights.get("recovery", {}), sort_keys=True),
+                json.dumps(insights.get("stack_summaries", []), sort_keys=True),
+                json.dumps(insights.get("baseline", {}), sort_keys=True),
+            ),
+        )
+        self._conn.commit()
+
+    def get_session_insights(self, session_id: str) -> dict[str, Any]:
+        """Load Phase 2 insights (returns empty defaults cleanly for legacy v2 sessions)."""
+        srow = self._conn.execute(
+            "SELECT storage_id FROM sessions WHERE session_id = ?", (session_id,)
+        ).fetchone()
+        if srow is None:
+            raise SessionNotFoundError(f"Session not found: {session_id}")
+        sid = int(srow["storage_id"])
+        irow = self._conn.execute(
+            "SELECT * FROM session_insights WHERE storage_id = ?", (sid,)
+        ).fetchone()
+        if irow is None:
+            return {
+                "session_id": session_id,
+                "temporal": {},
+                "correlations": {},
+                "anomalies": {},
+                "config_changes": [],
+                "recovery": {},
+                "stack_summaries": [],
+                "baseline": {},
+            }
+        return {
+            "session_id": session_id,
+            "temporal": json.loads(irow["temporal_json"]),
+            "correlations": json.loads(irow["correlations_json"]),
+            "anomalies": json.loads(irow["anomalies_json"]),
+            "config_changes": json.loads(irow["config_changes_json"]),
+            "recovery": json.loads(irow["recovery_json"]),
+            "stack_summaries": json.loads(irow["stack_summaries_json"]),
+            "baseline": json.loads(irow["baseline_json"]),
+        }
+
+    def correlate_ref(self, session_id: str, ref_id: str) -> dict[str, Any]:
+        """Return relationships, anomalies, config changes, and stack trace linked to `ref_id`."""
+        insights = self.get_session_insights(session_id)
+        norm_ref = ref_id.strip().upper()
+        srow = self._conn.execute(
+            "SELECT storage_id FROM sessions WHERE session_id = ?", (session_id,)
+        ).fetchone()
+        assert srow is not None
+        sid = int(srow["storage_id"])
+        crow = self._conn.execute(
+            "SELECT template, count FROM clusters WHERE storage_id = ? AND ref_id = ?",
+            (sid, norm_ref),
+        ).fetchone()
+        if crow is None:
+            raise ReferenceNotFoundError(
+                f"Reference '{norm_ref}' not found in session {session_id}"
+            )
+        rels = [
+            r
+            for r in insights["correlations"].get("relationships", [])
+            if norm_ref in r.get("related_events", [])
+        ]
+        anoms = [
+            a
+            for a in insights["anomalies"].get("anomalies", [])
+            if a.get("template") == norm_ref or norm_ref in a.get("evidence_refs", [])
+        ]
+        anom_ids = {a["anomaly_id"] for a in anoms}
+        cfgs = [
+            ch
+            for ch in insights["config_changes"]
+            if ch.get("evidence_ref") == norm_ref or ch.get("associated_anomaly") in anom_ids
+        ]
+        stacks = [ss for ss in insights["stack_summaries"] if ss.get("evidence_ref") == norm_ref]
+        return {
+            "session_id": session_id,
+            "ref_id": norm_ref,
+            "template": crow["template"],
+            "count": crow["count"],
+            "temporal": insights["temporal"].get(norm_ref),
+            "relationships": rels,
+            "anomalies": anoms,
+            "config_changes": cfgs,
+            "stack_summaries": stacks,
+        }
+
+    def trace_identifier(
+        self,
+        session_id: str,
+        identifier: str,
+        *,
+        limit: int = 200,
+        redactor: Redactor | None = None,
+    ) -> dict[str, Any]:
+        """Reconstruct ordered redacted events sharing a request/trace/span/job ID."""
+        srow = self._conn.execute(
+            "SELECT * FROM sessions WHERE session_id = ?", (session_id,)
+        ).fetchone()
+        if srow is None:
+            raise SessionNotFoundError(f"Session not found: {session_id}")
+        sid = int(srow["storage_id"])
+        source_modified = False
+        if srow["source_type"] == "file" and srow["source_path"]:
+            try:
+                source_modified = is_file_modified(
+                    srow["source_path"],
+                    srow["source_size"],
+                    srow["source_mtime_ns"],
+                    srow["source_sha256"],
+                )
+            except Exception:
+                source_modified = True
+
+        rows = self._conn.execute(
+            """
+            SELECT * FROM events
+            WHERE storage_id = ?
+              AND (request_id = ? OR trace_id = ? OR span_id = ? OR job_id = ?)
+            ORDER BY COALESCE(timestamp, '') ASC, seq ASC
+            LIMIT ?
+            """,
+            (sid, identifier, identifier, identifier, identifier, max(1, limit)),
+        ).fetchall()
+
+        active_redactor = redactor or Redactor()
+        events: list[dict[str, Any]] = []
+        services: list[str] = []
+        refs: set[str] = set()
+        for r in rows:
+            raw_text, status = self._materialize_raw(r, srow, source_modified, active_redactor)
+            if r["service"] and r["service"] not in services:
+                services.append(r["service"])
+            refs.add(r["ref_id"])
+            events.append(
+                {
+                    "seq": r["seq"],
+                    "ref_id": r["ref_id"],
+                    "timestamp": r["timestamp"],
+                    "severity": r["severity"],
+                    "service": r["service"],
+                    "message": r["message"],
+                    "raw_redacted": raw_text,
+                    "source_status": status,
+                }
+            )
+        return {
+            "session_id": session_id,
+            "identifier": identifier,
+            "event_count": len(events),
+            "service_sequence": services,
+            "related_events": sorted(refs),
+            "events": events,
+            "ordering_note": (
+                "Events ordered by UTC timestamp then log sequence; "
+                "order does not imply parent-child causality."
+            ),
+        }
+
+    def compare_sessions(self, session_a: str, session_b: str) -> dict[str, Any]:
+        """Compare two persisted sessions by template presence, counts, and anomalies."""
+        sa = self.get_session_stats(session_a)
+        sb = self.get_session_stats(session_b)
+
+        def _load_clusters(sid_pub: str) -> dict[str, dict[str, Any]]:
+            row = self._conn.execute(
+                "SELECT storage_id FROM sessions WHERE session_id = ?", (sid_pub,)
+            ).fetchone()
+            assert row is not None
+            crows = self._conn.execute(
+                "SELECT ref_id, template, semantic_signature, count, severity_counts_json "
+                "FROM clusters WHERE storage_id = ?",
+                (int(row["storage_id"]),),
+            ).fetchall()
+            return {
+                f"{r['semantic_signature']}||{r['template']}": {
+                    "ref_id": r["ref_id"],
+                    "template": r["template"],
+                    "count": r["count"],
+                    "severities": json.loads(r["severity_counts_json"]),
+                }
+                for r in crows
+            }
+
+        ca = _load_clusters(session_a)
+        cb = _load_clusters(session_b)
+        keys_a = set(ca)
+        keys_b = set(cb)
+
+        added = [cb[k] for k in sorted(keys_b - keys_a)]
+        removed = [ca[k] for k in sorted(keys_a - keys_b)]
+        changed = []
+        for k in sorted(keys_a & keys_b):
+            da, db = ca[k], cb[k]
+            if da["count"] != db["count"]:
+                changed.append(
+                    {
+                        "template": da["template"],
+                        "count_a": da["count"],
+                        "count_b": db["count"],
+                        "delta": db["count"] - da["count"],
+                    }
+                )
+        changed.sort(key=lambda x: -abs(x["delta"]))
+
+        return {
+            "session_a": session_a,
+            "session_b": session_b,
+            "events_a": sa.original_event_count,
+            "events_b": sb.original_event_count,
+            "templates_a": sa.unique_template_count,
+            "templates_b": sb.unique_template_count,
+            "new_in_b": added[:20],
+            "absent_in_b": removed[:20],
+            "changed_counts": changed[:20],
+        }
 
 
 # Backward-compatible public alias.

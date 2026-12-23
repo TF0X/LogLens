@@ -181,7 +181,7 @@ def test_sqlite_o1_storage_id_and_legacy_migration(tmp_path: Path) -> None:
         cols = {r[1] for r in conn.execute("PRAGMA table_info(sessions)").fetchall()}
         assert "storage_id" in cols
         ver = conn.execute("PRAGMA user_version").fetchone()[0]
-        assert ver == 2
+        assert ver == 3
 
 
 def test_aborted_run_cleans_up_staging_session(tmp_path: Path) -> None:

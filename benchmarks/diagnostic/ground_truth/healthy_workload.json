@@ -1,0 +1,15 @@
+{
+  "scenario": "healthy_workload",
+  "has_incident": false,
+  "incident_window_start": null,
+  "incident_window_end": null,
+  "unique_failed_requests": 0,
+  "expected_keywords": [],
+  "has_config_change": false,
+  "expected_config_param": null,
+  "expected_config_before": null,
+  "expected_config_after": null,
+  "has_rollback": false,
+  "expects_correlation": false,
+  "expected_recovery": "INSUFFICIENT_DATA"
+}

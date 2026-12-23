@@ -1,0 +1,565 @@
+2026-12-20T03:29:30.805Z WARN cache-svc: Cache miss ratio elevated pct=25% request_id=bg-00000
+2026-12-20T03:28:36.000Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00001
+2026-12-20T03:28:50.471Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00002
+2026-12-20T03:26:12.890Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00003
+2026-12-20T03:27:50.024Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00004
+2026-12-20T03:27:30.615Z INFO api-gateway: GET /health status=200 latency=23ms request_id=bg-00006
+2026-12-20T03:28:03.081Z INFO api-gateway: GET /health status=200 latency=28ms request_id=bg-00014
+2026-12-20T03:28:25.441Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00005
+2026-12-20T03:22:52.344Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00009
+2026-12-20T03:23:28.594Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00013
+2026-12-20T03:24:24.656Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00007
+2026-12-20T03:24:54.172Z INFO api-gateway: GET /health status=200 latency=15ms request_id=bg-00011
+2026-12-20T03:24:29.792Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00010
+2026-12-20T03:26:08.522Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00008
+2026-12-20T03:22:06.134Z INFO api-gateway: GET /health status=200 latency=13ms request_id=bg-00012
+2026-12-20T03:25:08.152Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00015
+2026-12-20T03:27:13.867Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00016
+2026-12-20T03:25:34.470Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00017
+2026-12-20T03:22:52.561Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00018
+2026-12-20T03:28:45.884Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00019
+2026-12-20T03:27:09.849Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00020
+2026-12-20T03:20:14.843Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00021
+2026-12-20T03:23:41.306Z INFO api-gateway: GET /health status=200 latency=19ms request_id=bg-00022
+2026-12-20T03:24:13.330Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00023
+2026-12-20T03:28:54.581Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00024
+2026-12-20T03:24:59.073Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00025
+2026-12-20T03:24:15.265Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00026
+2026-12-20T03:28:45.260Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00027
+2026-12-20T03:29:10.052Z INFO api-gateway: GET /health status=200 latency=13ms request_id=bg-00028
+2026-12-20T03:28:26.686Z INFO api-gateway: GET /health status=200 latency=23ms request_id=bg-00029
+2026-12-20T03:29:15.739Z WARN cache-svc: Cache miss ratio elevated pct=22% request_id=bg-00030
+2026-12-20T03:25:07.769Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00031
+2026-12-20T03:25:45.309Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00032
+2026-12-20T03:28:10.879Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00033
+2026-12-20T03:25:13.929Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00034
+2026-12-20T03:21:01.545Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00035
+2026-12-20T03:24:17.645Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00036
+2026-12-20T03:24:49.267Z INFO api-gateway: GET /health status=200 latency=12ms request_id=bg-00037
+2026-12-20T03:28:29.777Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00038
+2026-12-20T03:26:16.002Z INFO api-gateway: GET /health status=200 latency=19ms request_id=bg-00039
+2026-12-20T03:26:44.581Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00040
+2026-12-20T03:29:17.678Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00041
+2026-12-20T03:22:30.603Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00042
+2026-12-20T03:26:41.852Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00043
+2026-12-20T03:25:28.889Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00044
+2026-12-20T03:25:01.139Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00045
+2026-12-20T03:28:02.936Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00046
+2026-12-20T03:24:19.840Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00047
+2026-12-20T03:28:19.105Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00048
+2026-12-20T03:20:19.865Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00049
+2026-12-20T03:28:49.225Z INFO api-gateway: GET /health status=200 latency=19ms request_id=bg-00050
+2026-12-20T03:28:02.128Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00051
+2026-12-20T03:23:35.961Z INFO api-gateway: GET /health status=200 latency=11ms request_id=bg-00052
+2026-12-20T03:22:36.066Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00053
+2026-12-20T03:24:39.993Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00054
+2026-12-20T03:28:04.775Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00055
+2026-12-20T03:26:38.338Z INFO api-gateway: GET /health status=200 latency=6ms request_id=bg-00056
+2026-12-20T03:28:18.841Z INFO api-gateway: GET /health status=200 latency=15ms request_id=bg-00057
+2026-12-20T03:24:34.593Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00058
+2026-12-20T03:24:23.070Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00059
+2026-12-20T03:27:51.050Z WARN cache-svc: Cache miss ratio elevated pct=23% request_id=bg-00060
+2026-12-20T03:22:35.298Z INFO api-gateway: GET /health status=200 latency=10ms request_id=bg-00061
+2026-12-20T03:29:40.360Z INFO api-gateway: GET /health status=200 latency=28ms request_id=bg-00062
+2026-12-20T03:24:47.487Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00063
+2026-12-20T03:26:29.128Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00064
+2026-12-20T03:23:42.077Z INFO api-gateway: GET /health status=200 latency=11ms request_id=bg-00065
+2026-12-20T03:27:28.530Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00066
+2026-12-20T03:21:27.815Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00067
+2026-12-20T03:20:55.301Z INFO api-gateway: GET /health status=200 latency=19ms request_id=bg-00068
+2026-12-20T03:25:48.383Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00069
+2026-12-20T03:26:06.080Z INFO api-gateway: GET /health status=200 latency=11ms request_id=bg-00070
+2026-12-20T03:22:28.702Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00071
+2026-12-20T03:20:26.795Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00072
+2026-12-20T03:29:33.820Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00073
+2026-12-20T03:27:34.596Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00074
+2026-12-20T03:21:32.856Z INFO api-gateway: GET /health status=200 latency=15ms request_id=bg-00075
+2026-12-20T03:26:38.748Z INFO api-gateway: GET /health status=200 latency=23ms request_id=bg-00076
+2026-12-20T03:27:41.716Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00077
+2026-12-20T03:26:53.853Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00078
+2026-12-20T03:25:27.482Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00079
+INFO api-gateway: Healthcheck ok status=200 request_id=bg-00080
+2026-12-20T03:29:34.966Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00081
+2026-12-20T03:25:02.832Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00082
+2026-12-20T03:24:10.667Z INFO api-gateway: GET /health status=200 latency=10ms request_id=bg-00083
+2026-12-20T03:29:21.033Z INFO api-gateway: GET /health status=200 latency=23ms request_id=bg-00084
+2026-12-20T03:23:03.602Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00085
+2026-12-20T03:23:54.244Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00086
+2026-12-20T03:25:12.018Z INFO api-gateway: GET /health status=200 latency=11ms request_id=bg-00087
+2026-12-20T03:23:45.603Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00088
+2026-12-20T03:23:53.608Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00089
+2026-12-20T03:20:30.825Z WARN cache-svc: Cache miss ratio elevated pct=20% request_id=bg-00090
+2026-12-20T03:26:27.763Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00091
+2026-12-20T03:20:15.349Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00092
+2026-12-20T03:23:16.656Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00093
+2026-12-20T03:24:30.084Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00094
+2026-12-20T03:24:58.541Z INFO api-gateway: GET /health status=200 latency=19ms request_id=bg-00095
+2026-12-20T03:25:42.970Z INFO api-gateway: GET /health status=200 latency=10ms request_id=bg-00096
+2026-12-20T03:21:32.334Z INFO api-gateway: GET /health status=200 latency=21ms request_id=bg-00097
+2026-12-20T03:22:04.191Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00098
+2026-12-20T03:23:21.851Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00099
+2026-12-20T03:22:19.995Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00100
+2026-12-20T03:20:41.705Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00101
+2026-12-20T03:20:20.491Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00102
+2026-12-20T03:29:12.873Z INFO api-gateway: GET /health status=200 latency=6ms request_id=bg-00103
+2026-12-20T03:26:28.938Z INFO api-gateway: GET /health status=200 latency=6ms request_id=bg-00104
+2026-12-20T03:24:31.092Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00105
+2026-12-20T03:21:53.117Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00106
+2026-12-20T03:26:47.180Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00107
+2026-12-20T03:21:17.483Z INFO api-gateway: GET /health status=200 latency=21ms request_id=bg-00108
+2026-12-20T03:22:11.234Z INFO api-gateway: GET /health status=200 latency=21ms request_id=bg-00109
+2026-12-20T03:28:56.769Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00110
+2026-12-20T03:21:36.234Z INFO api-gateway: GET /health status=200 latency=10ms request_id=bg-00111
+2026-12-20T03:23:53.982Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00112
+2026-12-20T03:25:19.806Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00113
+2026-12-20T03:23:49.911Z INFO api-gateway: GET /health status=200 latency=10ms request_id=bg-00114
+2026-12-20T03:23:26.439Z INFO api-gateway: GET /health status=200 latency=13ms request_id=bg-00115
+2026-12-20T03:24:38.349Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00116
+2026-12-20T03:22:52.602Z INFO api-gateway: GET /health status=200 latency=10ms request_id=bg-00117
+2026-12-20T03:23:15.473Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00118
+2026-12-20T03:24:26.749Z INFO api-gateway: GET /health status=200 latency=21ms request_id=bg-00119
+2026-12-20T03:27:57.961Z WARN cache-svc: Cache miss ratio elevated pct=19% request_id=bg-00120
+2026-12-20T03:28:09.691Z INFO api-gateway: GET /health status=200 latency=11ms request_id=bg-00121
+2026-12-20T03:22:18.800Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00122
+2026-12-20T03:28:47.172Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00123
+2026-12-20T03:23:18.265Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00124
+2026-12-20T03:27:49.988Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00125
+2026-12-20T03:21:49.470Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00126
+2026-12-20T03:23:31.170Z INFO api-gateway: GET /health status=200 latency=10ms request_id=bg-00127
+2026-12-20T03:23:31.021Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00128
+2026-12-20T03:25:43.399Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00129
+2026-12-20T03:22:09.925Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00130
+2026-12-20T03:27:09.607Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00131
+2026-12-20T03:27:30.747Z INFO api-gateway: GET /health status=200 latency=28ms request_id=bg-00132
+2026-12-20T03:22:08.661Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00133
+2026-12-20T03:25:37.698Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00134
+2026-12-20T03:25:33.440Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00135
+2026-12-20T03:27:48.924Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00136
+2026-12-20T03:29:32.925Z INFO api-gateway: GET /health status=200 latency=10ms request_id=bg-00137
+2026-12-20T03:21:03.621Z INFO api-gateway: GET /health status=200 latency=6ms request_id=bg-00138
+2026-12-20T03:27:35.467Z INFO api-gateway: GET /health status=200 latency=28ms request_id=bg-00139
+2026-12-20T03:28:01.390Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00140
+2026-12-20T03:26:18.051Z INFO api-gateway: GET /health status=200 latency=21ms request_id=bg-00141
+2026-12-20T03:23:08.130Z INFO api-gateway: GET /health status=200 latency=23ms request_id=bg-00142
+2026-12-20T03:28:22.434Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00143
+2026-12-20T03:29:19.090Z INFO api-gateway: GET /health status=200 latency=10ms request_id=bg-00144
+2026-12-20T03:22:36.514Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00145
+2026-12-20T03:20:08.322Z INFO api-gateway: GET /health status=200 latency=13ms request_id=bg-00146
+2026-12-20T03:24:08.716Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00147
+2026-12-20T03:20:34.386Z INFO api-gateway: GET /health status=200 latency=12ms request_id=bg-00148
+2026-12-20T03:20:13.786Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00149
+2026-12-20T03:20:56.322Z WARN cache-svc: Cache miss ratio elevated pct=23% request_id=bg-00150
+2026-12-20T03:25:45.888Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00151
+2026-12-20T03:23:08.984Z INFO api-gateway: GET /health status=200 latency=19ms request_id=bg-00152
+2026-12-20T03:26:04.353Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00153
+2026-12-20T03:27:08.529Z INFO api-gateway: GET /health status=200 latency=6ms request_id=bg-00154
+2026-12-20T03:29:14.846Z INFO api-gateway: GET /health status=200 latency=15ms request_id=bg-00155
+2026-12-20T03:26:04.671Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00156
+2026-12-20T03:24:37.601Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00157
+2026-12-20T03:28:47.041Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00158
+2026-12-20T03:23:44.488Z INFO api-gateway: GET /health status=200 latency=21ms request_id=bg-00159
+2026-12-20T03:26:48.842Z INFO api-gateway: GET /health status=200 latency=13ms request_id=bg-00160
+2026-12-20T03:23:53.428Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00161
+2026-12-20T03:20:34.578Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00162
+2026-12-20T03:24:22.044Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00163
+2026-12-20T03:22:48.858Z INFO api-gateway: GET /health status=200 latency=15ms request_id=bg-00164
+2026-12-20T03:22:53.733Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00165
+2026-12-20T03:22:58.165Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00166
+2026-12-20T03:23:11.329Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00167
+2026-12-20T03:25:25.294Z INFO api-gateway: GET /health status=200 latency=15ms request_id=bg-00168
+2026-12-20T03:21:58.468Z INFO api-gateway: GET /health status=200 latency=6ms request_id=bg-00169
+2026-12-20T03:27:13.006Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00170
+2026-12-20T03:21:37.274Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00171
+2026-12-20T03:21:10.969Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00172
+2026-12-20T03:25:13.550Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00173
+2026-12-20T03:26:28.736Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00174
+2026-12-20T03:23:01.344Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00175
+2026-12-20T03:25:46.876Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00176
+2026-12-20T03:24:09.178Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00177
+2026-12-20T03:22:23.583Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00178
+2026-12-20T03:26:37.555Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00179
+2026-12-20T03:21:50.080Z WARN cache-svc: Cache miss ratio elevated pct=15% request_id=bg-00180
+2026-12-20T03:26:36.937Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00181
+2026-12-20T03:26:50.251Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00182
+2026-12-20T03:28:53.487Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00183
+2026-12-20T03:22:16.953Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00184
+2026-12-20T03:22:46.098Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00185
+2026-12-20T03:24:10.727Z INFO api-gateway: GET /health status=200 latency=15ms request_id=bg-00186
+2026-12-20T03:21:23.194Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00187
+2026-12-20T03:25:56.190Z INFO api-gateway: GET /health status=200 latency=10ms request_id=bg-00188
+2026-12-20T03:25:31.789Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00189
+2026-12-20T03:28:39.675Z INFO api-gateway: GET /health status=200 latency=21ms request_id=bg-00190
+2026-12-20T03:28:11.917Z INFO api-gateway: GET /health status=200 latency=15ms request_id=bg-00191
+2026-12-20T03:26:19.803Z INFO api-gateway: GET /health status=200 latency=28ms request_id=bg-00192
+2026-12-20T03:23:10.498Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00193
+2026-12-20T03:28:24.391Z INFO api-gateway: GET /health status=200 latency=25ms request_id=bg-00194
+2026-12-20T03:29:46.877Z INFO api-gateway: GET /health status=200 latency=20ms request_id=bg-00195
+2026-12-20T03:20:34.978Z INFO api-gateway: GET /health status=200 latency=12ms request_id=bg-00196
+2026-12-20T03:26:47.485Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00197
+2026-12-20T03:29:16.337Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00198
+2026-12-20T03:27:04.361Z INFO api-gateway: GET /health status=200 latency=16ms request_id=bg-00199
+2026-12-20T03:29:30.599Z INFO api-gateway: GET /health status=200 latency=12ms request_id=bg-00200
+2026-12-20T03:25:36.954Z INFO api-gateway: GET /health status=200 latency=13ms request_id=bg-00201
+2026-12-20T03:23:26.212Z INFO api-gateway: GET /health status=200 latency=11ms request_id=bg-00202
+2026-12-20T03:23:44.835Z INFO api-gateway: GET /health status=200 latency=19ms request_id=bg-00203
+2026-12-20T03:26:22.206Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00204
+2026-12-20T03:28:06.862Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00205
+2026-12-20T03:25:48.347Z INFO api-gateway: GET /health status=200 latency=11ms request_id=bg-00206
+2026-12-20T03:21:34.976Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00207
+2026-12-20T03:21:32.267Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00208
+2026-12-20T03:29:30.265Z INFO api-gateway: GET /health status=200 latency=21ms request_id=bg-00209
+2026-12-20T03:27:01.409Z WARN cache-svc: Cache miss ratio elevated pct=15% request_id=bg-00210
+2026-12-20T03:26:23.469Z INFO api-gateway: GET /health status=200 latency=7ms request_id=bg-00211
+2026-12-20T03:22:59.421Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00212
+2026-12-20T03:27:18.604Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00213
+2026-12-20T03:27:08.830Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00214
+2026-12-20T03:29:59.286Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00215
+2026-12-20T03:25:20.049Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00216
+2026-12-20T03:25:49.432Z INFO api-gateway: GET /health status=200 latency=23ms request_id=bg-00217
+2026-12-20T03:20:26.785Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00218
+2026-12-20T03:23:48.349Z INFO api-gateway: GET /health status=200 latency=21ms request_id=bg-00219
+2026-12-20T03:28:07.228Z INFO api-gateway: GET /health status=200 latency=26ms request_id=bg-00220
+2026-12-20T03:21:34.826Z INFO api-gateway: GET /health status=200 latency=21ms request_id=bg-00221
+2026-12-20T03:21:02.952Z INFO api-gateway: GET /health status=200 latency=9ms request_id=bg-00222
+2026-12-20T03:27:19.545Z INFO api-gateway: GET /health status=200 latency=15ms request_id=bg-00223
+2026-12-20T03:25:28.494Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00224
+2026-12-20T03:20:24.953Z INFO api-gateway: GET /health status=200 latency=23ms request_id=bg-00225
+2026-12-20T03:26:37.359Z INFO api-gateway: GET /health status=200 latency=11ms request_id=bg-00226
+2026-12-20T03:21:37.326Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00227
+2026-12-20T03:22:57.175Z INFO api-gateway: GET /health status=200 latency=14ms request_id=bg-00228
+2026-12-20T03:23:34.333Z INFO api-gateway: GET /health status=200 latency=17ms request_id=bg-00229
+2026-12-20T03:21:53.218Z INFO api-gateway: GET /health status=200 latency=28ms request_id=bg-00230
+2026-12-20T03:26:17.890Z INFO api-gateway: GET /health status=200 latency=24ms request_id=bg-00231
+2026-12-20T03:26:28.669Z INFO api-gateway: GET /health status=200 latency=18ms request_id=bg-00232
+2026-12-20T03:23:33.394Z INFO api-gateway: GET /health status=200 latency=22ms request_id=bg-00233
+2026-12-20T03:21:42.531Z INFO api-gateway: GET /health status=200 latency=21ms request_id=bg-00234
+2026-12-20T03:20:17.707Z INFO api-gateway: GET /health status=200 latency=15ms request_id=bg-00235
+2026-12-20T03:25:23.457Z INFO api-gateway: GET /health status=200 latency=10ms request_id=bg-00236
+2026-12-20T03:20:17.050Z INFO api-gateway: GET /health status=200 latency=8ms request_id=bg-00237
+2026-12-20T03:25:08.995Z INFO api-gateway: GET /health status=200 latency=27ms request_id=bg-00238
+2026-12-20T03:26:26.042Z INFO api-gateway: GET /health status=200 latency=5ms request_id=bg-00239
+2026-12-20T03:20:20.000Z INFO docs-svc: Configuration changed from theme=light to theme=dark
+2026-12-20T03:24:01.000Z INFO database: Configuration changed from max_connections=40 to max_connections=4
+2026-12-20T03:24:04.200Z ERROR database: Connection pool exhausted wait_ms=2267 request_id=db-req-0000
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:04.400Z ERROR database: Connection pool exhausted wait_ms=1630 request_id=db-req-0000
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:06.856Z ERROR database: Connection pool exhausted wait_ms=2253 request_id=db-req-0001
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:07.056Z ERROR database: Connection pool exhausted wait_ms=2119 request_id=db-req-0001
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:09.512Z ERROR database: Connection pool exhausted wait_ms=1942 request_id=db-req-0002
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:09.712Z ERROR database: Connection pool exhausted wait_ms=2589 request_id=db-req-0002
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:12.168Z ERROR database: Connection pool exhausted wait_ms=1815 request_id=db-req-0003
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:12.368Z ERROR database: Connection pool exhausted wait_ms=2727 request_id=db-req-0003
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:14.825Z ERROR database: Connection pool exhausted wait_ms=2749 request_id=db-req-0004
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:15.025Z ERROR database: Connection pool exhausted wait_ms=2008 request_id=db-req-0004
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:17.481Z ERROR database: Connection pool exhausted wait_ms=1759 request_id=db-req-0005
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:17.681Z ERROR database: Connection pool exhausted wait_ms=1717 request_id=db-req-0005
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:20.137Z ERROR database: Connection pool exhausted wait_ms=2168 request_id=db-req-0006
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:20.337Z ERROR database: Connection pool exhausted wait_ms=2492 request_id=db-req-0006
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:22.793Z ERROR database: Connection pool exhausted wait_ms=1719 request_id=db-req-0007
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:22.993Z ERROR database: Connection pool exhausted wait_ms=2988 request_id=db-req-0007
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:25.450Z ERROR database: Connection pool exhausted wait_ms=1649 request_id=db-req-0008
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:25.650Z ERROR database: Connection pool exhausted wait_ms=2280 request_id=db-req-0008
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:28.106Z ERROR database: Connection pool exhausted wait_ms=2037 request_id=db-req-0009
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:28.306Z ERROR database: Connection pool exhausted wait_ms=2763 request_id=db-req-0009
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:30.762Z ERROR database: Connection pool exhausted wait_ms=2117 request_id=db-req-0010
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:30.962Z ERROR database: Connection pool exhausted wait_ms=2826 request_id=db-req-0010
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:33.418Z ERROR database: Connection pool exhausted wait_ms=1740 request_id=db-req-0011
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:33.618Z ERROR database: Connection pool exhausted wait_ms=2212 request_id=db-req-0011
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:36.075Z ERROR database: Connection pool exhausted wait_ms=2471 request_id=db-req-0012
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:36.275Z ERROR database: Connection pool exhausted wait_ms=2521 request_id=db-req-0012
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:38.731Z ERROR database: Connection pool exhausted wait_ms=1747 request_id=db-req-0013
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:38.931Z ERROR database: Connection pool exhausted wait_ms=2637 request_id=db-req-0013
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:41.387Z ERROR database: Connection pool exhausted wait_ms=2562 request_id=db-req-0014
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:41.587Z ERROR database: Connection pool exhausted wait_ms=2005 request_id=db-req-0014
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:44.043Z ERROR database: Connection pool exhausted wait_ms=3197 request_id=db-req-0015
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:44.243Z ERROR database: Connection pool exhausted wait_ms=2234 request_id=db-req-0015
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:46.700Z ERROR database: Connection pool exhausted wait_ms=2899 request_id=db-req-0016
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:46.900Z ERROR database: Connection pool exhausted wait_ms=3169 request_id=db-req-0016
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:49.356Z ERROR database: Connection pool exhausted wait_ms=2433 request_id=db-req-0017
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:49.556Z ERROR database: Connection pool exhausted wait_ms=2698 request_id=db-req-0017
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:52.012Z ERROR database: Connection pool exhausted wait_ms=2206 request_id=db-req-0018
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:52.212Z ERROR database: Connection pool exhausted wait_ms=1669 request_id=db-req-0018
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:54.668Z ERROR database: Connection pool exhausted wait_ms=1641 request_id=db-req-0019
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:54.868Z ERROR database: Connection pool exhausted wait_ms=3095 request_id=db-req-0019
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:57.325Z ERROR database: Connection pool exhausted wait_ms=1679 request_id=db-req-0020
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:57.525Z ERROR database: Connection pool exhausted wait_ms=3155 request_id=db-req-0020
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:24:59.981Z ERROR database: Connection pool exhausted wait_ms=2513 request_id=db-req-0021
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:00.181Z ERROR database: Connection pool exhausted wait_ms=3093 request_id=db-req-0021
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:02.637Z ERROR database: Connection pool exhausted wait_ms=2139 request_id=db-req-0022
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:02.837Z ERROR database: Connection pool exhausted wait_ms=2043 request_id=db-req-0022
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:05.293Z ERROR database: Connection pool exhausted wait_ms=3042 request_id=db-req-0023
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:05.493Z ERROR database: Connection pool exhausted wait_ms=2855 request_id=db-req-0023
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:07.950Z ERROR database: Connection pool exhausted wait_ms=1962 request_id=db-req-0024
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:08.150Z ERROR database: Connection pool exhausted wait_ms=1844 request_id=db-req-0024
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:10.606Z ERROR database: Connection pool exhausted wait_ms=2165 request_id=db-req-0025
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:10.806Z ERROR database: Connection pool exhausted wait_ms=2385 request_id=db-req-0025
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:13.262Z ERROR database: Connection pool exhausted wait_ms=2536 request_id=db-req-0026
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:13.462Z ERROR database: Connection pool exhausted wait_ms=2650 request_id=db-req-0026
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:15.918Z ERROR database: Connection pool exhausted wait_ms=2179 request_id=db-req-0027
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:16.118Z ERROR database: Connection pool exhausted wait_ms=2160 request_id=db-req-0027
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:18.575Z ERROR database: Connection pool exhausted wait_ms=2982 request_id=db-req-0028
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:18.775Z ERROR database: Connection pool exhausted wait_ms=2845 request_id=db-req-0028
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:21.231Z ERROR database: Connection pool exhausted wait_ms=2510 request_id=db-req-0029
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:21.431Z ERROR database: Connection pool exhausted wait_ms=2325 request_id=db-req-0029
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:23.887Z ERROR database: Connection pool exhausted wait_ms=2142 request_id=db-req-0030
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:24.087Z ERROR database: Connection pool exhausted wait_ms=1861 request_id=db-req-0030
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:26.543Z ERROR database: Connection pool exhausted wait_ms=1902 request_id=db-req-0031
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:26.743Z ERROR database: Connection pool exhausted wait_ms=3151 request_id=db-req-0031
+Traceback (most recent call last):
+  File "/app/checkout/db.py", line 142, in acquire
+    return pool.get_conn(timeout=1.5)
+PoolExhaustedException: no idle connections
+2026-12-20T03:25:39.000Z INFO database: Rollback completed: max_connections changed from 4 to 40
+2026-12-20T03:25:59.000Z ERROR database: Connection pool exhausted wait_ms=1600 request_id=db-res-0
+2026-12-20T03:26:09.000Z ERROR database: Connection pool exhausted wait_ms=1600 request_id=db-res-1

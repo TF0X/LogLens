@@ -1,0 +1,17 @@
+{
+  "scenario": "network_timeout",
+  "has_incident": true,
+  "incident_window_start": "2026-12-20T17:40:54.000Z",
+  "incident_window_end": "2026-12-20T17:42:24.000Z",
+  "unique_failed_requests": 22,
+  "expected_keywords": [
+    "timeout"
+  ],
+  "has_config_change": false,
+  "expected_config_param": null,
+  "expected_config_before": null,
+  "expected_config_after": null,
+  "has_rollback": false,
+  "expects_correlation": false,
+  "expected_recovery": "RECURRENT"
+}

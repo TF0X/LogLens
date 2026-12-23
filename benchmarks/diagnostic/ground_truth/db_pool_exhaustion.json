@@ -1,0 +1,18 @@
+{
+  "scenario": "db_pool_exhaustion",
+  "has_incident": true,
+  "incident_window_start": "2026-12-20T03:24:04.000Z",
+  "incident_window_end": "2026-12-20T03:25:34.000Z",
+  "unique_failed_requests": 34,
+  "expected_keywords": [
+    "PoolExhaustedException",
+    "pool"
+  ],
+  "has_config_change": true,
+  "expected_config_param": "max_connections",
+  "expected_config_before": "40",
+  "expected_config_after": "4",
+  "has_rollback": true,
+  "expects_correlation": false,
+  "expected_recovery": "PARTIAL_RECOVERY"
+}

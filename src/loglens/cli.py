@@ -16,11 +16,15 @@ from typing import Literal
 import typer
 
 from loglens.config import (
+    AnomalyConfig,
+    CorrelationConfig,
     EvidenceStoreConfig,
     LogLensConfig,
     OutputFormat,
     PerformanceConfig,
     RedactionConfig,
+    StackTraceConfig,
+    TemporalConfig,
     TokenizerName,
 )
 from loglens.evidence import EvidenceStore
@@ -106,6 +110,31 @@ def analyze(
         "--no-writer-thread",
         help="Disable dedicated background SQLite writer thread.",
     ),
+    temporal: bool = typer.Option(
+        False,
+        "--temporal",
+        help="Enable per-template temporal histograms, burst detection, and recovery analysis.",
+    ),
+    correlate: bool = typer.Option(
+        False,
+        "--correlate",
+        help="Enable cross-template identifier correlation, config links, and request dedup.",
+    ),
+    anomalies: bool = typer.Option(
+        False,
+        "--anomalies",
+        help="Enable deterministic statistical anomaly detection (MAD/IQR/rate-of-change).",
+    ),
+    stacktraces: bool = typer.Option(
+        False,
+        "--stacktraces",
+        help="Enable Python/Java stack trace fingerprinting and frame folding.",
+    ),
+    baseline: Path | None = typer.Option(
+        None,
+        "--baseline",
+        help="Baseline log file for statistical anomaly detection.",
+    ),
     session_id: str | None = typer.Option(
         None,
         "--session-id",
@@ -115,11 +144,6 @@ def analyze(
         None,
         "--db-path",
         help="Override SQLite evidence store path.",
-    ),
-    baseline: Path | None = typer.Option(
-        None,
-        "--baseline",
-        help="Reserved for Phase 3 historical baseline comparison.",
     ),
     no_redact: bool = typer.Option(
         False,
@@ -148,10 +172,8 @@ def analyze(
     ),
 ) -> None:
     """Compress a log file or stdin stream under a configurable token budget."""
-    if baseline is not None:
-        _err("Note: --baseline analysis is planned for Phase 3 and is not yet active in Phase 1.")
-
     parsed_workers = _parse_workers(workers)
+    enable_anomalies = anomalies or (baseline is not None)
     cfg = LogLensConfig(
         token_budget=budget,
         tokenizer=tokenizer,
@@ -175,6 +197,10 @@ def analyze(
             memory_limit_mib=memory_limit,
             max_in_flight_batches=max_in_flight,
         ),
+        temporal=TemporalConfig(enabled=temporal or enable_anomalies),
+        correlation=CorrelationConfig(enabled=correlate),
+        anomaly=AnomalyConfig(enabled=enable_anomalies, baseline_path=baseline),
+        stack_traces=StackTraceConfig(enabled=stacktraces),
     )
 
     pipeline = CompressionPipeline(config=cfg)
@@ -248,6 +274,227 @@ def expand(
             f"ts={ts} sev={ev.severity} svc={svc} src={ev.source_status}"
         )
         typer.echo(ev.raw_redacted)
+
+
+@app.command()
+def timeline(
+    session: str = typer.Option(..., "--session", "-s", help="Analysis session ID."),
+    output_format: str = typer.Option(
+        "text", "--format", "-f", help="Output format: text or json."
+    ),
+    db_path: Path | None = typer.Option(None, "--db-path", help="Override SQLite DB path."),
+) -> None:
+    """Display per-template temporal histograms, burst windows, and recovery status."""
+    try:
+        with EvidenceStore(EvidenceStoreConfig(db_path=db_path)) as store:
+            insights = store.get_session_insights(session)
+    except LogLensError as exc:
+        _err(f"Error: {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if output_format == "json":
+        typer.echo(
+            json.dumps(
+                {
+                    "session_id": session,
+                    "temporal": insights["temporal"],
+                    "recovery": insights["recovery"],
+                },
+                indent=2,
+            )
+        )
+        return
+
+    typer.echo(f"# Timeline (session={session})")
+    rec = insights["recovery"]
+    if rec:
+        typer.echo(
+            f"RecoveryState: {rec.get('state')} | "
+            f"Residual: {rec.get('residual_failures', 0)} | "
+            f"Reason: {rec.get('reason', '')}"
+        )
+    if not insights["temporal"]:
+        typer.echo("No temporal data stored (re-run analyze with --temporal).")
+        return
+    for ref_id in sorted(insights["temporal"]):
+        t = insights["temporal"][ref_id]
+        typer.echo(
+            f"[{ref_id}] count={t.get('total_count')} window={t.get('window_label')} "
+            f"peak={t.get('peak_window_label') or '-'} "
+            f"peak_count={t.get('peak_count', 0)} "
+            f"conc={t.get('concentration_pct', 0)}% "
+            f"bucket={t.get('bucket_label')} "
+            f"timeline={t.get('timeline', [])}"
+        )
+
+
+@app.command()
+def correlate(
+    ref_id: str = typer.Argument(..., help="Event cluster reference ID (e.g. E004)."),
+    session: str = typer.Option(..., "--session", "-s", help="Analysis session ID."),
+    output_format: str = typer.Option(
+        "text", "--format", "-f", help="Output format: text or json."
+    ),
+    db_path: Path | None = typer.Option(None, "--db-path", help="Override SQLite DB path."),
+) -> None:
+    """Display relationships, anomalies, config changes, and stack traces for a reference."""
+    try:
+        with EvidenceStore(EvidenceStoreConfig(db_path=db_path)) as store:
+            data = store.correlate_ref(session, ref_id)
+    except LogLensError as exc:
+        _err(f"Error: {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if output_format == "json":
+        typer.echo(json.dumps(data, indent=2))
+        return
+
+    typer.echo(
+        f"# Correlations for {data['ref_id']} (session={session}) | "
+        f"count={data['count']} | {data['template']}"
+    )
+    if data["relationships"]:
+        for r in data["relationships"]:
+            flow = " -> ".join(r.get("service_flow", [])) or "-"
+            typer.echo(
+                f"  [{r['rel_id']}] {flow} | Related={','.join(r['related_events'])} "
+                f"| Shared({r['id_kind']})={r['shared_count']}"
+            )
+    else:
+        typer.echo("  No identifier relationships stored (re-run analyze with --correlate).")
+    for a in data["anomalies"]:
+        typer.echo(
+            f"  [{a['anomaly_id']}] {a['title']} | Baseline={a.get('baseline')} "
+            f"| Observed={a.get('observed')} | Window={a.get('window')}"
+        )
+    for ch in data["config_changes"]:
+        typer.echo(
+            f"  [{ch['change_id']}] {ch.get('parameter') or ch.get('change_kind')} "
+            f"{ch.get('before')} -> {ch.get('after')} "
+            f"({ch.get('relationship')}, Causality: {ch.get('causality')})"
+        )
+
+
+@app.command()
+def anomalies(
+    session: str = typer.Option(..., "--session", "-s", help="Analysis session ID."),
+    output_format: str = typer.Option(
+        "text", "--format", "-f", help="Output format: text or json."
+    ),
+    db_path: Path | None = typer.Option(None, "--db-path", help="Override SQLite DB path."),
+) -> None:
+    """Display detected statistical anomalies for a persisted session."""
+    try:
+        with EvidenceStore(EvidenceStoreConfig(db_path=db_path)) as store:
+            insights = store.get_session_insights(session)
+    except LogLensError as exc:
+        _err(f"Error: {exc}")
+        raise typer.Exit(code=1) from exc
+
+    anom_data = insights["anomalies"]
+    if output_format == "json":
+        typer.echo(
+            json.dumps(
+                {
+                    "session_id": session,
+                    "anomalies": anom_data.get("anomalies", []),
+                    "baseline": insights["baseline"] or anom_data.get("baseline"),
+                    "insufficient_evidence": anom_data.get("insufficient_evidence", []),
+                    "mode": anom_data.get("mode"),
+                },
+                indent=2,
+            )
+        )
+        return
+
+    typer.echo(f"# Anomalies (session={session}, mode={anom_data.get('mode') or 'none'})")
+    items = anom_data.get("anomalies", [])
+    if not items:
+        typer.echo("No anomalies detected (or re-run analyze with --anomalies).")
+        return
+    for a in items:
+        typer.echo(
+            f"[{a['anomaly_id']}] {a['title']} | Template={a.get('template')} | "
+            f"Baseline={a.get('baseline')} | Observed={a.get('observed')} | "
+            f"Increase={a.get('increase')} | Window={a.get('window')}"
+        )
+
+
+@app.command()
+def trace(
+    identifier: str = typer.Argument(..., help="Request ID, trace ID, span ID, or job ID."),
+    session: str = typer.Option(..., "--session", "-s", help="Analysis session ID."),
+    limit: int = typer.Option(200, "--limit", "-n", min=1, max=2000),
+    output_format: str = typer.Option(
+        "text", "--format", "-f", help="Output format: text or json."
+    ),
+    db_path: Path | None = typer.Option(None, "--db-path", help="Override SQLite DB path."),
+) -> None:
+    """Reconstruct ordered redacted events sharing a request/trace/span/job ID."""
+    try:
+        with EvidenceStore(EvidenceStoreConfig(db_path=db_path)) as store:
+            data = store.trace_identifier(session, identifier, limit=limit)
+    except LogLensError as exc:
+        _err(f"Error: {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if output_format == "json":
+        typer.echo(json.dumps(data, indent=2))
+        return
+
+    flow = " -> ".join(data["service_sequence"]) or "-"
+    typer.echo(
+        f"# Trace {identifier} (session={session}) | Events={data['event_count']} | Flow: {flow}"
+    )
+    typer.echo(f"Note: {data['ordering_note']}")
+    for ev in data["events"]:
+        typer.echo(
+            f"[{ev['ref_id']}] seq={ev['seq']} ts={ev['timestamp'] or '-'} "
+            f"sev={ev['severity']} svc={ev['service'] or '-'} {ev['message']}"
+        )
+
+
+@app.command()
+def compare(
+    session_a: str = typer.Argument(..., help="First session ID (baseline/before)."),
+    session_b: str = typer.Argument(..., help="Second session ID (target/after)."),
+    output_format: str = typer.Option(
+        "text", "--format", "-f", help="Output format: text or json."
+    ),
+    db_path: Path | None = typer.Option(None, "--db-path", help="Override SQLite DB path."),
+) -> None:
+    """Compare templates and event counts between two persisted sessions."""
+    try:
+        with EvidenceStore(EvidenceStoreConfig(db_path=db_path)) as store:
+            diff = store.compare_sessions(session_a, session_b)
+    except LogLensError as exc:
+        _err(f"Error: {exc}")
+        raise typer.Exit(code=1) from exc
+
+    if output_format == "json":
+        typer.echo(json.dumps(diff, indent=2))
+        return
+
+    typer.echo(
+        f"# Compare {session_a} -> {session_b} | "
+        f"Events: {diff['events_a']} -> {diff['events_b']} | "
+        f"Templates: {diff['templates_a']} -> {diff['templates_b']}"
+    )
+    if diff["new_in_b"]:
+        typer.echo("New templates in B:")
+        for item in diff["new_in_b"][:10]:
+            typer.echo(f"  + [{item['ref_id']}] ({item['count']}x) {item['template']}")
+    if diff["absent_in_b"]:
+        typer.echo("Absent in B:")
+        for item in diff["absent_in_b"][:10]:
+            typer.echo(f"  - [{item['ref_id']}] ({item['count']}x) {item['template']}")
+    if diff["changed_counts"]:
+        typer.echo("Changed counts:")
+        for item in diff["changed_counts"][:10]:
+            typer.echo(
+                f"  ~ {item['template']} ({item['count_a']} -> {item['count_b']}, "
+                f"delta={item['delta']:+d})"
+            )
 
 
 @app.command()
@@ -332,6 +579,11 @@ def benchmark(
     batch_size: int = typer.Option(5000, "--batch-size", min=100, max=200_000),
     memory_limit: int = typer.Option(512, "--memory-limit", min=64, max=65_536),
     db_batch_size: int = typer.Option(5000, "--db-batch-size", min=1, max=100_000),
+    temporal: bool = typer.Option(False, "--temporal"),
+    correlate: bool = typer.Option(False, "--correlate"),
+    anomalies: bool = typer.Option(False, "--anomalies"),
+    stacktraces: bool = typer.Option(False, "--stacktraces"),
+    baseline: Path | None = typer.Option(None, "--baseline"),
     no_writer_thread: bool = typer.Option(False, "--no-writer-thread"),
     json_out: bool = typer.Option(False, "--json", help="Emit benchmark metrics as JSON."),
     persist: bool = typer.Option(False, "--persist", help="Persist SQLite evidence store."),
@@ -339,6 +591,7 @@ def benchmark(
 ) -> None:
     """Measure throughput, stage timings, memory, DB size, and retrieval latency."""
     parsed_workers = _parse_workers(workers)
+    enable_anomalies = anomalies or (baseline is not None)
     cfg = LogLensConfig(
         token_budget=budget,
         tokenizer=tokenizer,
@@ -354,6 +607,10 @@ def benchmark(
             batch_size=batch_size,
             memory_limit_mib=memory_limit,
         ),
+        temporal=TemporalConfig(enabled=temporal or enable_anomalies),
+        correlation=CorrelationConfig(enabled=correlate),
+        anomaly=AnomalyConfig(enabled=enable_anomalies, baseline_path=baseline),
+        stack_traces=StackTraceConfig(enabled=stacktraces),
     )
 
     tracemalloc.start()
@@ -389,6 +646,12 @@ def benchmark(
         "memory_limit_mib": memory_limit,
         "db_batch_size": db_batch_size,
         "writer_thread": not no_writer_thread,
+        "phase2_flags": {
+            "temporal": temporal or enable_anomalies,
+            "correlate": correlate,
+            "anomalies": enable_anomalies,
+            "stacktraces": stacktraces,
+        },
         "tokenizer": m.tokenizer.name,
         "tokenizer_is_exact": m.tokenizer.is_exact,
         "token_budget": m.token_budget,
