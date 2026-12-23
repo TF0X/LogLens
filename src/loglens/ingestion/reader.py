@@ -469,3 +469,235 @@ def is_file_modified(
         _, _, current_sha = compute_file_fingerprint(resolved)
         return current_sha != expected_sha256
     return False
+
+
+RawTuple = tuple[int, str, int, int, int, int, bool]
+
+
+def stream_binary_batches(
+    stream: BinaryIO,
+    config: IngestionConfig,
+    metadata: SourceMetadata,
+    batch_size: int = 5000,
+) -> Iterator[list[RawTuple]]:
+    """Stream grouped raw log tuples in bounded batches for high-throughput processing.
+
+    Updates `metadata.sha256_hex` incrementally using chunked hashing per batch to
+    avoid per-line Python hashlib call overhead.
+    """
+    hasher = hashlib.sha256()
+    hash_buf: list[bytes] = []
+    batch: list[RawTuple] = []
+
+    buf_lines: list[str] = []
+    buf_bytes = 0
+    buf_line_start = 0
+    buf_line_end = 0
+    buf_byte_offset = 0
+    buf_byte_length = 0
+    buf_truncated = False
+
+    seq = 0
+    line_no = 0
+    byte_pos = 0
+    max_line = config.max_line_bytes
+    max_multi = config.max_multiline_lines
+    max_event = config.max_event_bytes
+    enc = config.encoding
+
+    while True:
+        raw_line = stream.readline(max_line)
+        if not raw_line:
+            break
+
+        line_truncated = False
+        if not raw_line.endswith(b"\n") and len(raw_line) == max_line:
+            line_truncated = True
+            hash_buf.append(raw_line)
+            byte_pos += len(raw_line)
+            while True:
+                extra = stream.readline(max_line)
+                if not extra:
+                    break
+                hash_buf.append(extra)
+                byte_pos += len(extra)
+                if extra.endswith(b"\n"):
+                    break
+            raw_len = byte_pos - metadata.total_bytes
+        else:
+            hash_buf.append(raw_line)
+            byte_pos += len(raw_line)
+            raw_len = len(raw_line)
+
+        metadata.total_bytes = byte_pos
+        line_no += 1
+        metadata.total_lines = line_no
+
+        decoded = raw_line.decode(enc, errors="replace")
+        if not decoded.strip() and not buf_lines:
+            continue
+
+        line_start_offset = byte_pos - raw_len
+        if buf_lines:
+            should_continue = (
+                not line_truncated
+                and len(buf_lines) < max_multi
+                and (buf_bytes + len(raw_line)) <= max_event
+                and _is_continuation_line(decoded, buf_lines)
+            )
+            if should_continue:
+                buf_lines.append(decoded)
+                buf_bytes += len(raw_line)
+                buf_line_end = line_no
+                buf_byte_length += raw_len
+                continue
+
+            if (line_truncated or len(buf_lines) >= max_multi) and _is_continuation_line(
+                decoded, buf_lines
+            ):
+                buf_truncated = True
+            if buf_truncated:
+                metadata.truncated_records += 1
+
+            raw_text = (
+                buf_lines[0].rstrip("\r\n")
+                if len(buf_lines) == 1
+                else "".join(buf_lines).rstrip("\r\n")
+            )
+            batch.append(
+                (
+                    seq,
+                    raw_text,
+                    buf_line_start,
+                    buf_line_end,
+                    buf_byte_offset,
+                    buf_byte_length,
+                    buf_truncated,
+                )
+            )
+            seq += 1
+            buf_lines = []
+            buf_bytes = 0
+            buf_truncated = False
+
+            if len(batch) >= batch_size:
+                hasher.update(b"".join(hash_buf))
+                hash_buf.clear()
+                yield batch
+                batch = []
+
+        if not decoded.strip():
+            continue
+
+        buf_lines = [decoded]
+        buf_bytes = len(raw_line)
+        buf_line_start = line_no
+        buf_line_end = line_no
+        buf_byte_offset = line_start_offset
+        buf_byte_length = raw_len
+        buf_truncated = line_truncated
+
+    if buf_lines:
+        if buf_truncated:
+            metadata.truncated_records += 1
+        raw_text = (
+            buf_lines[0].rstrip("\r\n")
+            if len(buf_lines) == 1
+            else "".join(buf_lines).rstrip("\r\n")
+        )
+        batch.append(
+            (
+                seq,
+                raw_text,
+                buf_line_start,
+                buf_line_end,
+                buf_byte_offset,
+                buf_byte_length,
+                buf_truncated,
+            )
+        )
+
+    if hash_buf:
+        hasher.update(b"".join(hash_buf))
+        hash_buf.clear()
+    metadata.sha256_hex = hasher.hexdigest()
+
+    if batch:
+        yield batch
+
+
+def stream_file_batches(
+    path: str | Path,
+    config: IngestionConfig,
+    batch_size: int = 5000,
+    base_dir: Path | None = None,
+) -> tuple[Iterator[list[RawTuple]], SourceMetadata]:
+    """Open a log file read-only and yield bounded batches of raw tuples."""
+    resolved = validate_file_path(path, base_dir=base_dir)
+    if not resolved.exists():
+        raise FileNotFoundError(f"Log file not found: {resolved}")
+    if not resolved.is_file():
+        raise UnsafePathError(f"Source path is not a regular file: {resolved}")
+    stat = resolved.stat()
+    metadata = SourceMetadata(
+        source_type="file",
+        source_label=resolved.name,
+        source_path=str(resolved),
+        source_size=stat.st_size,
+        source_mtime_ns=stat.st_mtime_ns,
+    )
+
+    def _iter() -> Iterator[list[RawTuple]]:
+        with resolved.open("rb", buffering=1024 * 1024) as fh:
+            yield from stream_binary_batches(fh, config, metadata, batch_size=batch_size)
+
+    return _iter(), metadata
+
+
+def stream_stdin_batches(
+    config: IngestionConfig,
+    batch_size: int = 5000,
+    stdin_buffer: BinaryIO | None = None,
+) -> tuple[Iterator[list[RawTuple]], SourceMetadata]:
+    """Stream bounded batches of raw tuples from stdin."""
+    import sys
+
+    stream = stdin_buffer if stdin_buffer is not None else sys.stdin.buffer
+    metadata = SourceMetadata(source_type="stdin", source_label="stdin")
+
+    def _iter() -> Iterator[list[RawTuple]]:
+        yield from stream_binary_batches(stream, config, metadata, batch_size=batch_size)
+
+    return _iter(), metadata
+
+
+def stream_line_batches(
+    lines: Iterable[str],
+    config: IngestionConfig,
+    batch_size: int = 5000,
+    label: str = "iterable",
+) -> tuple[Iterator[list[RawTuple]], SourceMetadata]:
+    """Stream bounded batches of raw tuples from an in-memory iterable of strings."""
+    records, metadata = stream_lines(lines, config, label=label)
+
+    def _iter() -> Iterator[list[RawTuple]]:
+        batch: list[RawTuple] = []
+        for rec in records:
+            batch.append(
+                (
+                    rec.seq,
+                    rec.raw_text,
+                    rec.line_start,
+                    rec.line_end,
+                    rec.byte_offset,
+                    rec.byte_length,
+                    rec.truncated,
+                )
+            )
+            if len(batch) >= batch_size:
+                yield batch
+                batch = []
+        if batch:
+            yield batch
+
+    return _iter(), metadata

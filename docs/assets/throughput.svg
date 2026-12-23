@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 410" width="760" height="410" role="img" aria-labelledby="title desc">
+  <title id="title">Processing throughput: Original vs Optimized (4 workers)</title>
+  <desc id="desc">Grouped bar chart comparing original and 4-worker optimized LogLens throughput on 10K, 100K, and 1M events.</desc>
+
+  <style>
+    .bg { fill: #ffffff; stroke: #d0d7de; stroke-width: 1; }
+    .title { font: 700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .subtitle { font: 400 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #59636e; }
+    .grid { stroke: #eaeef2; stroke-width: 1; }
+    .axis { stroke: #8c959f; stroke-width: 1; }
+    .tick { font: 500 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #59636e; }
+    .cat { font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .subcat { font: 400 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #59636e; }
+    .val { font: 600 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .badge { font: 600 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #0969da; }
+    .legend { font: 500 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .note { font: 400 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #6e7781; }
+    .bar-orig { fill: #94a3b8; }
+    .bar-opt { fill: #2563eb; }
+    .bar-card { fill: #0d9488; }
+    .bar-comp { fill: #4f46e5; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; stroke: #30363d; }
+      .title { fill: #e6edf3; }
+      .subtitle { fill: #9198a1; }
+      .grid { stroke: #21262d; }
+      .axis { stroke: #484f58; }
+      .tick { fill: #9198a1; }
+      .cat { fill: #e6edf3; }
+      .subcat { fill: #9198a1; }
+      .val { fill: #e6edf3; }
+      .badge { fill: #58a6ff; }
+      .legend { fill: #e6edf3; }
+      .note { fill: #848d97; }
+      .bar-orig { fill: #64748b; }
+      .bar-opt { fill: #3b82f6; }
+      .bar-card { fill: #14b8a6; }
+      .bar-comp { fill: #818cf8; }
+    }
+  </style>
+  <rect class="bg" x="0.5" y="0.5" width="759" height="409" rx="12" />
+  <text class="title" x="32" y="38">Processing Throughput</text>
+  <text class="subtitle" x="32" y="59">AMD Ryzen 5 3550H · Original vs Optimized (4 workers) · events/s</text>
+  <rect class="bar-orig" x="502" y="29" width="12" height="12" rx="3" />
+  <text class="legend" x="520" y="39">Original</text>
+  <rect class="bar-opt" x="588" y="29" width="12" height="12" rx="3" />
+  <text class="legend" x="606" y="39">Optimized (4 workers)</text>
+  <line class="axis" x1="78" y1="338.0" x2="724" y2="338.0" />
+  <text class="tick" x="66" y="342.0" text-anchor="end">0</text>
+  <line class="grid" x1="78" y1="278.0" x2="724" y2="278.0" />
+  <text class="tick" x="66" y="282.0" text-anchor="end">1.5K</text>
+  <line class="grid" x1="78" y1="218.0" x2="724" y2="218.0" />
+  <text class="tick" x="66" y="222.0" text-anchor="end">3K</text>
+  <line class="grid" x1="78" y1="158.0" x2="724" y2="158.0" />
+  <text class="tick" x="66" y="162.0" text-anchor="end">4.5K</text>
+  <line class="grid" x1="78" y1="98.0" x2="724" y2="98.0" />
+  <text class="tick" x="66" y="102.0" text-anchor="end">6K</text>
+  <text class="tick" transform="translate(22, 218.0) rotate(-90)" text-anchor="middle">events/s</text>
+  <rect class="bar-orig" x="125.7" y="308.8" width="54" height="29.2" rx="4" />
+  <rect class="bar-opt" x="191.7" y="302.1" width="54" height="35.9" rx="4" />
+  <text class="val" x="152.7" y="301.8" text-anchor="middle">729</text>
+  <text class="val" x="218.7" y="295.1" text-anchor="middle">897</text>
+  <text class="badge" x="218.7" y="280.1" text-anchor="middle">1.23×</text>
+  <text class="cat" x="185.7" y="362.0" text-anchor="middle">10K events</text>
+  <rect class="bar-orig" x="341.0" y="278.1" width="54" height="59.9" rx="4" />
+  <rect class="bar-opt" x="407.0" y="114.6" width="54" height="223.4" rx="4" />
+  <text class="val" x="368.0" y="271.1" text-anchor="middle">1,497</text>
+  <text class="val" x="434.0" y="107.6" text-anchor="middle">5,584</text>
+  <text class="badge" x="434.0" y="92.6" text-anchor="middle">3.73×</text>
+  <text class="cat" x="401.0" y="362.0" text-anchor="middle">100K events</text>
+  <rect class="bar-orig" x="556.3" y="290.3" width="54" height="47.7" rx="4" />
+  <rect class="bar-opt" x="622.3" y="128.7" width="54" height="209.3" rx="4" />
+  <text class="val" x="583.3" y="283.3" text-anchor="middle">1,193</text>
+  <text class="val" x="649.3" y="121.7" text-anchor="middle">5,233</text>
+  <text class="badge" x="649.3" y="106.7" text-anchor="middle">4.39×</text>
+  <text class="cat" x="616.3" y="362.0" text-anchor="middle">1M events</text>
+  <text class="note" x="32" y="392">Preliminary measurements reported by the project author (exact o200k_base, SQLite persistence enabled).</text>
+</svg>

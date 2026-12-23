@@ -1,6 +1,14 @@
 """LogLens — deterministic, model-agnostic log compression engine for AI agents."""
 
-from loglens.config import LogLensConfig, OutputFormat, RedactionConfig, TokenizerName
+from loglens.config import (
+    EvidenceStoreConfig,
+    LogLensConfig,
+    OutputFormat,
+    PerformanceConfig,
+    RedactionConfig,
+    TokenizerName,
+    resolve_worker_count,
+)
 from loglens.exceptions import (
     BudgetTooSmallError,
     LogLensError,
@@ -28,11 +36,13 @@ __all__ = [
     "CompressionResult",
     "DetailLevel",
     "EventCluster",
+    "EvidenceStoreConfig",
     "ExpandedEvent",
     "ExpandedEvidence",
     "LogLensConfig",
     "LogLensError",
     "OutputFormat",
+    "PerformanceConfig",
     "RedactionConfig",
     "ReferenceNotFoundError",
     "SessionNotFoundError",
@@ -42,4 +52,5 @@ __all__ = [
     "__version__",
     "compress",
     "expand",
+    "resolve_worker_count",
 ]

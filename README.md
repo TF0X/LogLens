@@ -1,22 +1,22 @@
 # LogLens
 
-Deterministic, model-agnostic, token-efficient log compression engine for AI agents.
+**Deterministic log compression for AI agents and LLM-powered incident investigation.**
 
-LogLens sits between existing log sources (files, `stdin`, Kubernetes/Docker log streams)
-and LLM consumers. It performs deterministic compression locally with **no LLM inference,
-no external AI APIs, and no GPU**, while preserving diagnostic evidence, parameter ranges,
-temporal boundaries, and progressive access to the original redacted logs.
+Reduce LLM context consumption while preserving diagnostic evidence, event frequencies,
+parameter distributions, and on-demand access to original redacted logs.
 
-> **Status: Phase 1 (Working Compression Core)** — complete and verified. Phases 2-5
-> (identifier aliasing, stack trace folding, correlation graph, anomaly detection,
-> marginal-gain optimizer, external adapters/MCP server) are intentionally not yet implemented.
+- Up to **99.999% token reduction** on synthetic compression benchmarks.
+- **98.85% fewer input tokens** in a live DeepSeek API experiment.
+- Up to **10,444 events/sec** measured throughput.
+- **Zero LLM inference** during compression.
+- Local processing with no external AI dependencies.
 
-## Features (Phase 1)
+## Features
 
-- **Streaming ingestion & multiline grouping** (`src/loglens/ingestion/`): line-by-line
-  bounded-memory reader for files and `stdin`, grouping Python tracebacks, Java
-  `at ...` / `Caused by:` chains, and indented continuations with byte-offset tracking
-  and SHA-256 source fingerprinting.
+- **Streaming ingestion & multiline grouping** (`src/loglens/ingestion/`): bounded-memory
+  batched reader for files and `stdin`, grouping Python tracebacks, Java
+  `at ...` / `Caused by:` chains, and indented continuations with byte-offset tracking and
+  SHA-256 source fingerprinting.
 - **JSON/JSONL & plaintext parsing** (`src/loglens/parsing/`): extracts timestamps,
   severity, service, host, namespace, pod, container, trace/span/request/job IDs,
   exception classes, error codes, and inline `key=value` pairs while preserving
@@ -33,18 +33,17 @@ temporal boundaries, and progressive access to the original redacted logs.
   `min`/`max`/`avg`/`p50`/`p95`/`std` (via NumPy reservoirs), distinct counts, top values,
   and parameter category classification (`identifier`, `enumeration`, `configuration`,
   `numeric`, `timestamp`, `unknown`).
-- **SQLite evidence store & progressive retrieval** (`src/loglens/evidence/`): creates
-  local storage with `0700` directory / `0600` file permissions, batched writes, retention
-  pruning, source-modification detection, byte-offset retrieval for files, and persisted
-  redacted snapshots for `stdin`.
+- **SQLite evidence store & progressive retrieval** (`src/loglens/evidence/`): O(1) session
+  finalization via immutable `storage_id`, `0700` dir / `0600` file permissions on POSIX,
+  batched WAL writes, retention pruning, source-modification detection, and `expand`.
 - **Pluggable tokenizers & hard budget enforcement** (`src/loglens/tokenizers/`,
   `src/loglens/optimizer/`): exact `o200k_base` and `cl100k_base` counts via `tiktoken`,
-  plus an explicitly labeled approximate fallback (`approx`). Token counts apply to the
-  final serialized output; if mandatory metadata exceeds `--budget`, LogLens raises a
-  clear error instead of silently exceeding the budget.
-- **Deterministic outputs** (`src/loglens/serialization/`): `llm`, `text`, and `json`
-  formats with content-derived session IDs and zero wall-clock timestamps inside summaries.
-  All CLI diagnostics go to `stderr` so `stdout` stays clean for piping.
+  plus an explicitly labeled approximate fallback (`approx`). Raises an explicit error if
+  mandatory metadata exceeds `--budget`.
+- **Parallel processing & deterministic outputs** (`src/loglens/parallel.py`,
+  `src/loglens/serialization/`): spawn-safe multiprocessing (`--workers int|auto`) with
+  backpressure, ordered coordinator aggregation, and `llm`, `text`, and `json` outputs
+  (diagnostics go to `stderr` so `stdout` stays clean).
 
 ## Installation
 
@@ -66,21 +65,28 @@ uv run loglens analyze fixtures/incident_app.log --budget 4000
 kubectl logs deployment/backend | uv run loglens analyze - --budget 4000
 docker logs backend 2>&1 | uv run loglens analyze - --budget 2000
 
+# Parallel processing with bounded memory target (best-effort MiB)
+uv run loglens analyze application.log \
+  --budget 4096 \
+  --workers 4 \
+  --batch-size 10000 \
+  --memory-limit 1024
+
+# Auto-select worker count based on available CPU cores
+uv run loglens analyze application.log --workers auto
+
 # Machine-readable JSON output (clean stdout; diagnostics go to stderr)
 uv run loglens analyze fixtures/structured_k8s.jsonl --format json
 
-# Select tokenizer (o200k_base | cl100k_base | approx)
-uv run loglens analyze fixtures/incident_app.log --tokenizer cl100k_base
-
 # Progressive evidence retrieval with surrounding context
-uv run loglens expand E001 --session ll-1316c53b3ac5 --context 2 --limit 10
+uv run loglens expand E004 --session SESSION_ID --context 2 --limit 10
 
 # Inspect persisted session statistics or list sessions
-uv run loglens stats --session ll-1316c53b3ac5
+uv run loglens stats --session SESSION_ID
 uv run loglens sessions
 
 # Run measured benchmark on any file
-uv run loglens benchmark fixtures/repetitive_db.log --budget 2048 --tokenizer o200k_base
+uv run loglens benchmark fixtures/repetitive_db.log --budget 2048 --workers 4 --persist
 ```
 
 ## Python SDK
@@ -102,97 +108,179 @@ for event in evidence.events:
     print(event.raw_redacted)
 ```
 
-## Reproducible Example (Raw vs Compressed)
+## Performance & Scalability
 
-Run `uv run python examples/quickstart.py` to reproduce this output on
-`fixtures/repetitive_db.log` (2,000 events, 238,933 bytes).
+LogLens processes millions of log events using deterministic template mining, parallel
+processing, and token-budget-aware compression without additional LLM inference.
 
-### Raw Log Sample (first 6 of 2,000 lines)
+- **10,444 events/sec** peak measured throughput.
+- **99.997% token reduction** on a million-event repetitive workload.
+- **4.39× performance improvement** over the original implementation.
+- **1 million unique identifiers** processed without template explosion.
+- Persistent evidence storage with on-demand retrieval.
 
-```text
-2026-12-22T16:00:00.000Z ERROR svc-1: Redis connectivity error error_code=ECONNREFUSED host=redis-cache:6379 request_id=550e8400-e29b-41d4-a716-000000000000
-2026-12-22T16:00:00.100Z ERROR svc-2: DB timeout after 2907ms request_id=550e8400-e29b-41d4-a716-000000000001 pool_active=19
-2026-12-22T16:00:00.200Z ERROR svc-3: DB timeout after 2978ms request_id=550e8400-e29b-41d4-a716-000000000002 pool_active=19
-2026-12-22T16:00:00.300Z ERROR svc-4: DB timeout after 3345ms request_id=550e8400-e29b-41d4-a716-000000000003 pool_active=18
-2026-12-22T16:00:00.400Z ERROR svc-1: DB timeout after 2878ms request_id=550e8400-e29b-41d4-a716-000000000004 pool_active=19
-2026-12-22T16:00:00.500Z INFO  config-mgr: Configuration changed from pool_timeout=1000ms to pool_timeout=3000ms
+![Processing throughput](docs/assets/throughput.svg)
+
+![High-cardinality performance](docs/assets/cardinality.svg)
+
+![Token compression](docs/assets/compression.svg)
+
+### Processing Benchmarks
+
+Tested on AMD Ryzen 5 3550H using four workers.
+
+| Events | Original | Optimized | Speedup |
+| ------ | -------- | --------- | ------- |
+| 10K    | 729/s    | 897/s     | 1.23×   |
+| 100K   | 1,497/s  | 5,584/s   | 3.73×   |
+| 1M     | 1,193/s  | 5,233/s   | 4.39×   |
+
+### Compression Benchmarks
+
+| Workload                   | Input Tokens | Output Tokens | Reduction |
+| -------------------------- | ------------ | ------------- | --------- |
+| 10K mixed logs             | 343,000      | 831           | 99.76%    |
+| 100K repetitive logs       | 5,004,300    | 1,514         | 99.97%    |
+| 1M repetitive logs         | 50,043,000   | 1,531         | 99.997%   |
+| 1M unique identifiers      | 64.16M       | 668           | 99.999%   |
+| 1M events, 120 templates   | 43.75M       | 4,086         | 99.991%   |
+| 1M events, 1,000 templates | 38M          | 4,081         | 99.989%   |
+
+### High-Cardinality Performance
+
+| Workload                 | Events/sec | Templates Detected | Template Coverage |
+| ------------------------ | ---------- | ------------------ | ----------------- |
+| 1M unique identifiers    | 9,875      | 1                  | 100%              |
+| 120 distinct templates   | 10,444     | 120                | 93.33%            |
+| 1,000 distinct templates | 8,786      | 1,000              | 13%               |
+
+All one million events were persisted in each high-cardinality test, including events
+omitted from the initial summary. High-cardinality benchmark hardware should be confirmed
+and documented prior to formal publication.
+
+For detailed benchmark tables, fixture runs, Linux VM profiling, and reproduction commands,
+see [benchmarks/README.md](benchmarks/README.md) and [docs/performance.md](docs/performance.md).
+
+## Real-World LLM API Benchmark
+
+### DeepSeek Flash — Raw Logs vs LogLens
+
+Two API requests were executed using the same model, identical diagnostic instructions,
+and 5,000 synthetic application log lines containing a controlled checkout service
+incident. The responses were evaluated against independently verified ground truth.
+
+### Token Consumption & Performance
+
+| Metric | Raw Logs | LogLens | Improvement |
+| --- | ---: | ---: | ---: |
+| Input Tokens | 178,750 | 2,058 | **98.85%** |
+| Output Tokens | 777 | 659 | 15.19% |
+| Total Tokens | 179,527 | 2,717 | **98.49%** |
+| API Response Time | 7.58s | 4.84s | **36.15%** |
+| Local Processing | — | 5.06s | — |
+| End-to-End Time | 7.58s | 9.89s | 30.47% slower |
+
+```mermaid
+xychart-beta horizontal
+    title "API Input Token Consumption"
+    x-axis ["Raw Logs", "LogLens"]
+    y-axis "Tokens" 0 --> 180000
+    bar [178750, 2058]
 ```
 
-### Compressed Output (`--budget 1024`, `o200k_base`)
+**86.86× smaller API input with the same likely root cause identified.**
+
+### Diagnostic Evidence Retention
+
+| Diagnostic Evidence | Ground Truth | Raw Logs | LogLens |
+| --- | --- | --- | --- |
+| Affected Endpoint | POST /checkout | ✅ | ✅ |
+| HTTP Error | 503 | ✅ | ✅ |
+| Affected Shard | east-b | ✅ | ✅ |
+| Timeout | 1,500 ms | ✅ | ✅ |
+| Failed Requests | 64 | ❌ 47 | ✅ 64 |
+| Failure Rate | 6.4% | ❌ <5% | ✅ 6.4% |
+| Configuration Change | 40 → 4 | ✅ | ✅ |
+| Rollback | 4 → 40 | ✅ | ✅ |
+| Incident Window | 14:04–14:05:30 | ✅ | ❌ Unknown |
+| Failures During Spike | 60 | ❌ ~45 | ❌ Unknown |
+| Post-Rollback Failures | 2 | ❌ None | ⚠️ Detected, unquantified |
+| Likely Root Cause | Configuration regression | ✅ | ✅ |
+
+### Key Findings
+
+- **98.85% reduction** in API input tokens.
+- **36.15% reduction** in API response time.
+- Both approaches identified the likely root cause.
+- Raw-input analysis undercounted failed requests by 26.6%.
+- LogLens preserved exact aggregate failure counts and failure rates.
+- Temporal aggregation lost the distribution required to reconstruct the incident spike.
+- Local preprocessing increased overall execution time for this workload.
+
+### Planned Improvements
+
+| Priority | Capability | Objective |
+| --- | --- | --- |
+| P0 | Temporal Histograms | Preserve incident spikes and event distribution |
+| P0 | Identifier Correlation | Reconstruct cross-service request flows |
+| P0 | Anomaly Detection | Identify deviations from baseline |
+| P0 | Processing Optimization | Reduce preprocessing latency |
+| P1 | Configuration Correlation | Associate incidents with configuration changes |
+| P1 | Recovery Detection | Identify recovery and residual failures |
+
+> **Benchmark limitations**
+>
+> Results represent a single controlled synthetic incident using live API requests. They do
+> not establish general diagnostic accuracy, production performance, or guaranteed cost
+> savings. Additional workloads, repeated trials, and model comparisons are required.
+
+## Example Output
+
+10,000 log events compressed into 831 tokens:
 
 ```text
-# LogLens Summary (session=ll-1316c53b3ac5)
-Source: repetitive_db.log (file) | Time: 2026-12-22T16:00:00+00:00 .. 2026-12-22T16:03:19.900000+00:00
-Events: 2000 | Templates: 5 (shown=5, omitted_templates=0, omitted_events=0)
-Tokens (o200k_base, exact): 100086 -> 879 (ratio=113.86x, reduction=99.1%, budget=1024)
-Redaction: enabled (matches=0)
-EvidenceNote: Counts, timestamps, templates, parameter ranges, and references are observed directly from ingested logs. Phase 1 does not infer causal relationships.
-TokenizerNote: Counts apply to the serialized LogLens output only and do not guarantee total external LLM API request token consumption.
+Events: 10000 | Templates: 5
+Tokens: 343000 -> 831
+Reduction: 99.8%
 
-## Observed Events
-[E001] Redis connectivity error error_code=ECONNREFUSED host=redis-cache:<*> request_id=<*> [ECONNREFUSED]
-  Count: 20 | Severity: ERROR | Time: 2026-12-22T16:00:00+00:00 .. 2026-12-22T16:03:10+00:00
-  Scope: services=svc-1 | hosts=redis-cache:6379
-  Param error_code (enumeration): ECONNREFUSED(20)
-  Param request_id (identifier): 550e8400-e29b-41d4-a716-000000000000(4), 550e8400-e29b-41d4-a716-000000000100(4), 550e8400-e29b-41d4-a716-000000000200(4), 550e8400-e29b-41d4-a716-000000000050(4) (+1 more)
-  Requests: 550e8400-e29b-41d4-a716-000000000000, 550e8400-e29b-41d4-a716-000000000100, 550e8400-e29b-41d4-a716-000000000200, 550e8400-e29b-41d4-a716-000000000050
-  Sample: Redis connectivity error error_code=ECONNREFUSED host=redis-cache:6379 request_id=550e8400-e29b-41d4-a716-000000000000
-[E002] DB timeout after <*>ms request_id=<*> pool_active=<*>
-  Count: 1600 | Severity: ERROR | Time: 2026-12-22T16:00:00.100000+00:00 .. 2026-12-22T16:03:19.900000+00:00
-  Scope: services=svc-1,svc-2,svc-3,svc-4
-[E003] Configuration changed from pool_timeout=<*>ms to pool_timeout=<*>ms [CONFIG_CHANGE]
-  Count: 1 | Severity: INFO | Time: 2026-12-22T16:00:00.500000+00:00
-  Scope: services=config-mgr
-[E005] JWT validation failed: expired error_code=ERR_JWT_EXPIRED request_id=<*> [ERR_JWT_EXPIRED]
-  Count: 80 | Severity: WARN | Time: 2026-12-22T16:00:02+00:00 .. 2026-12-22T16:03:18+00:00
-  Scope: services=auth-svc
-[E004] Healthcheck passed status=ok duration=<*>ms
-  Count: 299 | Severity: INFO | Time: 2026-12-22T16:00:01+00:00 .. 2026-12-22T16:03:19.500000+00:00
-  Scope: services=svc-2,svc-3,svc-4
+[E004] Query timeout after <*>ms code=DB_TIMEOUT
+  Count: 1000 | Severity: ERROR
+  Scope: services=database
+  Duration: min=3000, max=3999, avg=3499.5
 
-Use `loglens expand <REF> --session ll-1316c53b3ac5` to retrieve originals.
+[E001] GET /products status=<*> latency=<*>ms
+  Count: 5000 | Severity: INFO
+  Scope: services=gateway
+  Latency: min=12ms, max=58ms, avg=34.78ms
 ```
 
-## Measured Benchmarks (Phase 1)
+Retrieve original evidence when additional context is required:
 
-Measured via `uv run python benchmarks/run_benchmarks.py` (`o200k_base`, exact tokenizer,
-`--budget 2048`, `--format llm`, `--persist` disabled):
+```bash
+loglens expand E004 --session SESSION_ID
+```
 
-| Fixture | Size (bytes) | Events | Templates | Original Tokens | Compressed Tokens | Ratio | Reduction | Duration (ms) | Events/s | Peak Python Memory (MB) |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `incident_app.log` | 25,144 | 116 | 15 | 8,683 | 2,042 | 4.25x | 76.5% | 2,384.43 | 48.6 | 41.11 |
-| `structured_k8s.jsonl` | 57,735 | 180 | 5 | 20,938 | 1,283 | 16.32x | 93.9% | 3,179.59 | 56.6 | 41.11 |
-| `repetitive_db.log` | 238,933 | 2,000 | 5 | 100,086 | 1,498 | 66.81x | 98.5% | 5,489.28 | 364.3 | 41.11 |
+For a reproducible end-to-end sample on the included fixture, run
+`uv run python examples/quickstart.py`.
 
-Notes:
-- Peak Python memory (`tracemalloc`) is dominated by the one-time `tiktoken` `o200k_base`
-  encoding vocabulary loaded in-process (~41 MB); per-event streaming state stays bounded.
-- Tokenizer counts measure the serialized LogLens summary output only and do not guarantee
-  total external LLM API request token consumption.
-- No diagnostic-accuracy percentage is claimed; benchmarks report measured token reduction,
-  throughput, and memory only.
+## Current Limitations
+
+- Compression efficiency depends on template diversity.
+- Strict token budgets may omit templates from the initial summary.
+- Aggregate memory limits are currently best-effort.
+- Diagnostic evidence recall and RCA accuracy remain under evaluation.
+- Continuous window-based processing is not yet implemented.
+- Phase 2–5 capabilities (reversible identifier aliasing, stack trace frame folding,
+  correlation graph, baselines/anomaly detection, remote backend adapters) are not yet
+  implemented.
+
+Benchmarks are preliminary measurements. Token reduction does not imply lossless
+compression or guaranteed diagnostic accuracy.
 
 ## Architecture
 
-See [docs/architecture.md](docs/architecture.md) for the Phase 1 pipeline diagram, module
+See [docs/architecture.md](docs/architecture.md) for the pipeline diagram, module
 boundaries, and architectural decisions.
-
-## Known Limitations (Phase 1)
-
-- **No reversible identifier aliasing yet**: raw request/trace IDs are still shown in L3
-  samples/params (Phase 2).
-- **No stack trace frame folding yet**: Phase 1 groups multiline Python/Java stack traces
-  and shows a preview while keeping full redacted traces retrievable via `expand` (Phase 2).
-- **No correlation graph, baselines, or statistical anomaly detection yet**: `--baseline`
-  is accepted by the CLI as a Phase 3 stub and prints a notice to `stderr`.
-- **Single-pass `tiktoken` overhead**: `tiktoken` encodes each raw event to compute exact
-  `original_token_count` and loads its ~41 MB vocabulary; large high-throughput streams can
-  opt into `--tokenizer approx` when approximate estimates are acceptable.
-- **No direct remote log backend adapters yet** (Loki, Elasticsearch/OpenSearch, REST API,
-  MCP server, Docker packaging are Phase 5).
-- **Redaction relies on deterministic patterns and key names**: custom/domain-specific
-  secret formats should be configured via `RedactionConfig.extra_patterns` /
-  `extra_secret_keys`.
 
 ## Development
 
@@ -201,7 +289,7 @@ uv run ruff format --check src tests benchmarks examples fixtures
 uv run ruff check src tests benchmarks examples fixtures
 uv run pytest
 uv run python fixtures/generate_fixtures.py
-uv run python benchmarks/run_benchmarks.py
+uv run python benchmarks/generate_charts.py
 ```
 
 ## License

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -9,6 +10,13 @@ from pydantic import BaseModel, Field
 
 OutputFormat = Literal["llm", "text", "json"]
 TokenizerName = Literal["o200k_base", "cl100k_base", "approx"]
+
+
+def resolve_worker_count(workers: int | Literal["auto"]) -> int:
+    """Resolve worker count (`auto` uses available CPUs capped sensibly at 8)."""
+    if workers == "auto":
+        return max(1, min(os.cpu_count() or 1, 8))
+    return max(1, int(workers))
 
 
 class RedactionConfig(BaseModel):
@@ -41,17 +49,71 @@ class TemplateMinerConfig(BaseModel):
     max_samples_per_cluster: int = Field(default=3, ge=1, le=20)
     max_tracked_param_values: int = Field(default=500, ge=10, le=10_000)
     max_numeric_reservoir: int = Field(default=512, ge=32, le=10_000)
+    max_template_cache_entries: int = Field(default=16_384, ge=0, le=262_144)
 
 
 class EvidenceStoreConfig(BaseModel):
-    """SQLite evidence store and retention configuration."""
+    """SQLite evidence store, write buffering, and retention configuration."""
 
     db_path: Path | None = None
-    batch_size: int = Field(default=500, ge=1, le=5000)
+    batch_size: int = Field(default=5000, ge=1, le=100_000)
     max_sessions: int = Field(default=100, ge=1, le=10_000)
-    max_db_bytes: int = Field(default=512 * 1024 * 1024, ge=1_048_576)
+    max_db_bytes: int = Field(default=2 * 1024 * 1024 * 1024, ge=1_048_576)
     store_raw_for_files: bool = False
     max_stored_raw_bytes: int = Field(default=16_384, ge=512, le=262_144)
+    sqlite_cache_mib: int = Field(default=32, ge=2, le=1024)
+    # Disabled by default: benchmarks showed GIL contention hurt writer IO vs batched sync commits.
+    use_writer_thread: bool = False
+    write_queue_batches: int = Field(default=4, ge=2, le=64)
+
+
+class PerformanceConfig(BaseModel):
+    """Parallel execution and bounded-memory tuning.
+
+    Note: `memory_limit_mib` is a **best-effort target**, not a hard OS-enforced
+    memory kill limit. LogLens uses it to bound batch sizes, in-flight IPC queues,
+    tokenizer/template LRU caches, and SQLite write buffers/page caches.
+    """
+
+    workers: int | Literal["auto"] = 1
+    batch_size: int = Field(default=5000, ge=100, le=200_000)
+    memory_limit_mib: int = Field(default=512, ge=64, le=65_536)
+    max_in_flight_batches: int | None = Field(default=None, ge=1, le=64)
+    tokenizer_cache_entries: int | None = Field(default=None, ge=0, le=500_000)
+    start_method: Literal["spawn", "fork", "auto"] = "auto"
+
+    def resolved_workers(self) -> int:
+        return resolve_worker_count(self.workers)
+
+    def resolved_max_in_flight(self) -> int:
+        if self.max_in_flight_batches is not None:
+            return self.max_in_flight_batches
+        w = self.resolved_workers()
+        if w <= 1:
+            return 2
+        # Scale bounded in-flight queue modestly with memory budget & worker count.
+        mem_cap = max(2, min(16, self.memory_limit_mib // 128))
+        return max(w, min(w * 2, mem_cap))
+
+    def resolved_tokenizer_cache(self) -> int:
+        if self.tokenizer_cache_entries is not None:
+            return self.tokenizer_cache_entries
+        if self.memory_limit_mib <= 256:
+            return 4096
+        if self.memory_limit_mib <= 512:
+            return 16_384
+        if self.memory_limit_mib <= 1024:
+            return 32_768
+        return 65_536
+
+    def resolved_sqlite_cache_mib(self, requested: int) -> int:
+        # Allocate up to ~12% of the target memory budget to SQLite page cache.
+        budget_share = max(8, min(256, self.memory_limit_mib // 8))
+        return (
+            min(requested, budget_share)
+            if requested > budget_share
+            else max(requested, budget_share)
+        )
 
 
 class LogLensConfig(BaseModel):
@@ -67,13 +129,27 @@ class LogLensConfig(BaseModel):
     ingestion: IngestionConfig = Field(default_factory=IngestionConfig)
     templates: TemplateMinerConfig = Field(default_factory=TemplateMinerConfig)
     evidence: EvidenceStoreConfig = Field(default_factory=EvidenceStoreConfig)
+    performance: PerformanceConfig = Field(default_factory=PerformanceConfig)
 
     def canonical_dict(self) -> dict[str, object]:
-        """Return a deterministic dictionary suitable for session-ID hashing."""
+        """Return a deterministic dictionary suitable for session-ID hashing.
+
+        Excludes execution-only performance tuning (`workers`, `batch_size`,
+        `memory_limit_mib`, etc.) so single-worker and multi-worker runs produce
+        identical session IDs and identical output for the same input and config.
+        """
         data = self.model_dump(mode="json")
         data.pop("session_id", None)
         data.pop("persist_session", None)
+        data.pop("performance", None)
         evidence = data.get("evidence")
         if isinstance(evidence, dict):
             evidence.pop("db_path", None)
+            evidence.pop("batch_size", None)
+            evidence.pop("sqlite_cache_mib", None)
+            evidence.pop("use_writer_thread", None)
+            evidence.pop("write_queue_batches", None)
+        templates = data.get("templates")
+        if isinstance(templates, dict):
+            templates.pop("max_template_cache_entries", None)
         return data

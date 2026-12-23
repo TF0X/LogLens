@@ -1,4 +1,4 @@
-"""Parsing for JSON/JSONL and plaintext application logs with stack trace detection."""
+"""Parsing for JSON/JSONL and plaintext application logs with fast hot-path construction."""
 
 from __future__ import annotations
 
@@ -25,11 +25,23 @@ _FIELD_ALIASES: dict[str, tuple[str, ...]] = {
     "host": ("host", "hostname", "host.name", "node", "instance"),
     "namespace": ("namespace", "k8s.namespace.name", "kubernetes.namespace_name", "ns"),
     "pod": ("pod", "pod_name", "k8s.pod.name", "kubernetes.pod_name"),
-    "container": ("container", "container_name", "k8s.container.name", "kubernetes.container_name"),
+    "container": (
+        "container",
+        "container_name",
+        "k8s.container.name",
+        "kubernetes.container_name",
+    ),
     "message": ("message", "msg", "log", "body", "event", "text"),
     "trace_id": ("trace_id", "traceId", "trace.id", "traceid", "dd.trace_id"),
     "span_id": ("span_id", "spanId", "span.id", "spanid", "dd.span_id"),
-    "request_id": ("request_id", "requestId", "req_id", "reqId", "correlation_id", "x_request_id"),
+    "request_id": (
+        "request_id",
+        "requestId",
+        "req_id",
+        "reqId",
+        "correlation_id",
+        "x_request_id",
+    ),
     "job_id": ("job_id", "jobId", "run_id", "dag_run_id", "task_id"),
     "stack_trace": (
         "stack_trace",
@@ -43,11 +55,14 @@ _FIELD_ALIASES: dict[str, tuple[str, ...]] = {
     "error_code": ("error_code", "err_code", "code", "status_code", "http_status", "exit_code"),
 }
 
-_KNOWN_KEYS_LOWER: frozenset[str] = frozenset(
-    alias.lower() for aliases in _FIELD_ALIASES.values() for alias in aliases
-)
+# Precomputed O(1) lowercase alias -> (canonical_name, priority_rank).
+_ALIAS_PRIORITY: dict[str, tuple[str, int]] = {}
+for _canonical, _aliases in _FIELD_ALIASES.items():
+    for _rank, _alias in enumerate(_aliases):
+        _ALIAS_PRIORITY[_alias.lower()] = (_canonical, _rank)
 
-# Plaintext timestamp extraction patterns.
+_KNOWN_KEYS_LOWER: frozenset[str] = frozenset(_ALIAS_PRIORITY.keys())
+
 _ISO_TS_RE = re.compile(
     r"^(?:\[)?(?P<ts>\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}"
     r"(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?)(?:\])?\s*"
@@ -55,33 +70,24 @@ _ISO_TS_RE = re.compile(
 _SYSLOG_TS_RE = re.compile(
     r"^(?P<ts>[A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})\s+(?:(?P<host>[^\s:]+)\s+)?"
 )
-
-# Severity token near start of line.
 _LEVEL_RE = re.compile(
     r"^(?:\[)?(?P<level>TRACE|DEBUG|INFO|NOTICE|WARN(?:ING)?|ERR(?:OR)?|FATAL|CRIT(?:ICAL)?|SEVERE|ALERT|EMERG(?:ENCY)?)(?:\])?(?:[:\s-]+)"
     r"|^level=(?P<kv_level>[A-Za-z]+)\s+",
     re.IGNORECASE,
 )
-
-# Service / logger prefix like `payment-service:` or `[auth-svc]` or `com.example.Foo:`
 _SERVICE_PREFIX_RE = re.compile(
     r"^(?:\[(?P<bracket>[A-Za-z0-9_.:/-]{2,48})\]|(?P<plain>[A-Za-z][A-Za-z0-9_.-]{1,40}):)\s+"
 )
-
-# Inline key=value (logfmt-style) extraction.
 _KV_RE = re.compile(
     r"""(?<![A-Za-z0-9_.-])(?P<key>[A-Za-z_][A-Za-z0-9_.-]{0,40})=(?P<val>"(?:\\.|[^"\\])*"|'[^']*'|[^\s,;\]]+)"""
 )
-
-# Exception class detection (Python/Java/Go/JS common forms).
 _EXCEPTION_RE = re.compile(
     r"\b(?P<exc>(?:[a-z][a-z0-9_]*\.)*[A-Z][A-Za-z0-9_]*(?:Exception|Error|Fault|Throwable|Timeout))\b"
 )
 _ERROR_CODE_RE = re.compile(
-    r"\b(?:error_code|err_code|code)=(?P<code>[A-Z0-9_:-]{2,32})\b|\b(?P<named>ERR_[A-Z0-9_]{2,24}|OOMKilled|CrashLoopBackOff|ImagePullBackOff|ECONNREFUSED|ETIMEDOUT)\b"
+    r"\b(?:error_code|err_code|code)=(?P<code>[A-Z0-9_:-]{2,32})\b|"
+    r"\b(?P<named>ERR_[A-Z0-9_]{2,24}|OOMKilled|CrashLoopBackOff|ImagePullBackOff|ECONNREFUSED|ETIMEDOUT)\b"
 )
-
-# Stack trace split inside a single multiline record.
 _STACK_START_RE = re.compile(
     r"(?:^|\n)(?P<stack>(?:Traceback \(most recent call last\):|"
     r"(?:[A-Za-z_][A-Za-z0-9_]*\.)+[A-Z][A-Za-z0-9_]*(?:Error|Exception|Fault|Throwable|Panic)\b:.*|"
@@ -89,41 +95,53 @@ _STACK_START_RE = re.compile(
     r"Caused by:).*)",
     re.DOTALL,
 )
-
+_EPOCH_RE = re.compile(r"^\d+(?:\.\d+)?$")
 _CURRENT_YEAR = datetime.now(tz=UTC).year
+
+# Cheap substring triggers before running heavier regexes.
+_EXC_TRIGGERS = ("Exception", "Error", "Fault", "Throwable", "Timeout")
+_ERR_CODE_TRIGGERS = (
+    "code=",
+    "ERR_",
+    "OOMKilled",
+    "CrashLoopBackOff",
+    "ImagePullBackOff",
+    "ECONNREFUSED",
+    "ETIMEDOUT",
+)
 
 
 def parse_timestamp(raw: str | None) -> datetime | None:
-    """Best-effort timestamp parser for ISO-8601, epoch, and syslog formats."""
+    """Fast best-effort timestamp parser for ISO-8601, epoch, and syslog formats."""
     if not raw:
         return None
     text = raw.strip()
     if not text:
         return None
 
-    # Numeric epoch seconds or milliseconds
-    if re.fullmatch(r"\d+(?:\.\d+)?", text):
-        try:
-            val = float(text)
-            if val > 1e12:
-                val /= 1000.0
-            if 946_684_800 <= val <= 4_102_444_800:  # 2000..2100
-                return datetime.fromtimestamp(val, tz=UTC)
-        except (ValueError, OSError):
-            return None
-
-    normalized = text.replace(",", ".")
-    if normalized.endswith("Z"):
-        normalized = normalized[:-1] + "+00:00"
-    try:
-        dt = datetime.fromisoformat(normalized)
-        return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
-    except ValueError:
-        pass
+    # Fast path for standard ISO-8601 (Python 3.12 natively parses trailing 'Z').
+    first = text[0]
+    if first.isdigit():
+        if len(text) >= 19 and text[4] == "-":
+            normalized = text.replace(",", ".") if "," in text else text
+            try:
+                dt = datetime.fromisoformat(normalized)
+                return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
+            except ValueError:
+                pass
+        elif _EPOCH_RE.match(text):
+            try:
+                val = float(text)
+                if val > 1e12:
+                    val /= 1000.0
+                if 946_684_800 <= val <= 4_102_444_800:
+                    return datetime.fromtimestamp(val, tz=UTC)
+            except (ValueError, OSError):
+                return None
 
     for fmt in ("%b %d %H:%M:%S", "%Y/%m/%d %H:%M:%S", "%d/%m/%Y %H:%M:%S"):
         try:
-            dt = datetime.strptime(normalized, fmt)
+            dt = datetime.strptime(text, fmt)
             if fmt.startswith("%b"):
                 dt = dt.replace(year=_CURRENT_YEAR)
             return dt.replace(tzinfo=UTC)
@@ -132,16 +150,9 @@ def parse_timestamp(raw: str | None) -> datetime | None:
     return None
 
 
-def _pick_field(payload: dict[str, Any], canonical: str) -> Any:
-    lower_map = {k.lower(): k for k in payload}
-    for alias in _FIELD_ALIASES[canonical]:
-        real_key = lower_map.get(alias.lower())
-        if real_key is not None and payload[real_key] not in (None, ""):
-            return payload[real_key]
-    return None
-
-
 def _extract_inline_kv(text: str) -> dict[str, str]:
+    if "=" not in text:
+        return {}
     pairs: dict[str, str] = {}
     for match in _KV_RE.finditer(text):
         key = match.group("key")
@@ -154,36 +165,154 @@ def _extract_inline_kv(text: str) -> dict[str, str]:
 
 def _extract_exception_type(message: str, stack_trace: str | None) -> str | None:
     if stack_trace:
-        # Prefer the final raised Python exception or Java Caused by/header exception.
         lines = [ln.strip() for ln in stack_trace.splitlines() if ln.strip()]
         for line in reversed(lines):
             if line.startswith(("at ", "File ", "...", "Suppressed:")):
                 continue
-            m = _EXCEPTION_RE.search(line)
-            if m:
-                return m.group("exc").rsplit(".", 1)[-1]
-    m = _EXCEPTION_RE.search(message)
-    if m:
-        return m.group("exc").rsplit(".", 1)[-1]
+            if any(t in line for t in _EXC_TRIGGERS):
+                m = _EXCEPTION_RE.search(line)
+                if m:
+                    return m.group("exc").rsplit(".", 1)[-1]
+    if any(t in message for t in _EXC_TRIGGERS):
+        m = _EXCEPTION_RE.search(message)
+        if m:
+            return m.group("exc").rsplit(".", 1)[-1]
     return None
 
 
 def _extract_error_code(message: str, inline: dict[str, str]) -> str | None:
     for key in ("error_code", "err_code", "code"):
-        if key in inline:
-            return inline[key]
-    m = _ERROR_CODE_RE.search(message)
-    if m:
-        return m.group("code") or m.group("named")
+        val = inline.get(key)
+        if val is not None:
+            return val
+    if any(t in message for t in _ERR_CODE_TRIGGERS):
+        m = _ERROR_CODE_RE.search(message)
+        if m:
+            return m.group("code") or m.group("named")
     return None
 
 
-def _parse_json_record(record: RawLogRecord) -> ParsedEvent | None:
-    raw = record.raw_text
-    first_line, _, rest = raw.partition("\n")
-    stripped = first_line.lstrip()
-    if not stripped.startswith("{"):
-        return None
+def _parse_json_fields(payload: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Single-pass extraction of canonical fields and preserved unrecognized extras."""
+    chosen: dict[str, Any] = {}
+    chosen_rank: dict[str, int] = {}
+    extra: dict[str, Any] = {}
+
+    for k, v in payload.items():
+        kl = k.lower()
+        mapping = _ALIAS_PRIORITY.get(kl)
+        if mapping is None:
+            extra[k] = v
+            continue
+        canonical, rank = mapping
+        if v not in (None, ""):
+            prev_rank = chosen_rank.get(canonical)
+            if prev_rank is None or rank < prev_rank:
+                chosen[canonical] = v
+                chosen_rank[canonical] = rank
+    return chosen, extra
+
+
+def _build_event(
+    *,
+    seq: int,
+    timestamp: datetime | None,
+    timestamp_raw: str | None,
+    severity_raw: str | None,
+    service: str | None,
+    host: str | None,
+    namespace: str | None,
+    pod: str | None,
+    container: str | None,
+    message: str,
+    stack_trace: str | None,
+    exception_type: str | None,
+    error_code: str | None,
+    trace_id: str | None,
+    span_id: str | None,
+    request_id: str | None,
+    job_id: str | None,
+    extra: dict[str, Any],
+    inline_params: dict[str, str],
+    raw_redacted: str,
+    line_start: int,
+    line_end: int,
+    byte_offset: int,
+    byte_length: int,
+    source_format: str,
+    warnings: list[str],
+) -> ParsedEvent:
+    """Fast constructor avoiding per-event Pydantic schema re-validation overhead."""
+    return ParsedEvent.model_construct(
+        seq=seq,
+        timestamp=timestamp,
+        timestamp_raw=timestamp_raw,
+        severity="UNKNOWN",
+        severity_raw=severity_raw,
+        service=service,
+        host=host,
+        namespace=namespace,
+        pod=pod,
+        container=container,
+        message=message,
+        stack_trace=stack_trace,
+        exception_type=exception_type,
+        error_code=error_code,
+        trace_id=trace_id,
+        span_id=span_id,
+        request_id=request_id,
+        job_id=job_id,
+        extra=extra,
+        inline_params=inline_params,
+        raw_redacted=raw_redacted,
+        line_start=line_start,
+        line_end=line_end,
+        byte_offset=byte_offset,
+        byte_length=byte_length,
+        source_format=source_format,
+        warnings=warnings,
+        redaction_count=0,
+    )
+
+
+def _str_or_none(val: Any) -> str | None:
+    return str(val) if val not in (None, "") else None
+
+
+def parse_raw_tuple(
+    seq: int,
+    raw_text: str,
+    line_start: int,
+    line_end: int,
+    byte_offset: int,
+    byte_length: int,
+    truncated: bool = False,
+) -> ParsedEvent:
+    """Parse raw record tuple directly without intermediate Pydantic wrapper allocation."""
+    if raw_text and (raw_text[0] == "{" or raw_text.lstrip().startswith("{")):
+        ev = _parse_json_raw(
+            seq, raw_text, line_start, line_end, byte_offset, byte_length, truncated
+        )
+        if ev is not None:
+            return ev
+    return _parse_plaintext_raw(
+        seq, raw_text, line_start, line_end, byte_offset, byte_length, truncated
+    )
+
+
+def _parse_json_raw(
+    seq: int,
+    raw: str,
+    line_start: int,
+    line_end: int,
+    byte_offset: int,
+    byte_length: int,
+    truncated: bool,
+) -> ParsedEvent | None:
+    if "\n" in raw:
+        first_line, _, rest = raw.partition("\n")
+    else:
+        first_line, rest = raw, ""
     try:
         payload = json.loads(first_line)
     except json.JSONDecodeError:
@@ -192,57 +321,44 @@ def _parse_json_record(record: RawLogRecord) -> ParsedEvent | None:
         return None
 
     warnings: list[str] = []
-    if record.truncated:
+    if truncated:
         warnings.append("record_truncated")
 
-    ts_raw_val = _pick_field(payload, "timestamp")
+    fields, extra = _parse_json_fields(payload)
+    ts_raw_val = fields.get("timestamp")
     ts_raw = str(ts_raw_val) if ts_raw_val is not None else None
     ts = parse_timestamp(ts_raw)
     if ts_raw and ts is None:
         warnings.append("unparsed_timestamp")
 
-    sev_raw = _pick_field(payload, "severity")
-    msg_val = _pick_field(payload, "message")
+    sev_raw = fields.get("severity")
+    msg_val = fields.get("message")
     message = str(msg_val) if msg_val is not None else ""
 
-    stack_val = _pick_field(payload, "stack_trace")
+    stack_val = fields.get("stack_trace")
     stack_trace = str(stack_val) if stack_val is not None else None
-    if rest.strip():
+    if rest and rest.strip():
         stack_trace = f"{stack_trace}\n{rest}" if stack_trace else rest
 
-    # Extract nested kubernetes metadata if present.
     k8s = payload.get("kubernetes") if isinstance(payload.get("kubernetes"), dict) else {}
-
-    def _str_or_none(val: Any) -> str | None:
-        return str(val) if val not in (None, "") else None
-
-    service = _str_or_none(_pick_field(payload, "service")) or _str_or_none(
-        k8s.get("container_name")
-    )
-    host = _str_or_none(_pick_field(payload, "host")) or _str_or_none(k8s.get("host"))
-    namespace = _str_or_none(_pick_field(payload, "namespace")) or _str_or_none(
-        k8s.get("namespace_name")
-    )
-    pod = _str_or_none(_pick_field(payload, "pod")) or _str_or_none(k8s.get("pod_name"))
-    container = _str_or_none(_pick_field(payload, "container")) or _str_or_none(
-        k8s.get("container_name")
-    )
+    service = _str_or_none(fields.get("service")) or _str_or_none(k8s.get("container_name"))
+    host = _str_or_none(fields.get("host")) or _str_or_none(k8s.get("host"))
+    namespace = _str_or_none(fields.get("namespace")) or _str_or_none(k8s.get("namespace_name"))
+    pod = _str_or_none(fields.get("pod")) or _str_or_none(k8s.get("pod_name"))
+    container = _str_or_none(fields.get("container")) or _str_or_none(k8s.get("container_name"))
 
     inline_params = _extract_inline_kv(message)
-    exc_val = _pick_field(payload, "exception_type")
+    exc_val = fields.get("exception_type")
     exception_type = (
         str(exc_val).rsplit(".", 1)[-1]
         if exc_val not in (None, "")
         else _extract_exception_type(message, stack_trace)
     )
-    err_val = _pick_field(payload, "error_code")
+    err_val = fields.get("error_code")
     error_code = (
         str(err_val) if err_val not in (None, "") else _extract_error_code(message, inline_params)
     )
 
-    # Preserve all unrecognized fields so nothing is silently discarded.
-    extra: dict[str, Any] = {k: v for k, v in payload.items() if k.lower() not in _KNOWN_KEYS_LOWER}
-    # If the JSON had no `message` field, preserve the compact JSON representation as message.
     if not message:
         if extra:
             message = json.dumps(extra, sort_keys=True, default=str)
@@ -250,14 +366,13 @@ def _parse_json_record(record: RawLogRecord) -> ParsedEvent | None:
         else:
             message = first_line
 
-    # Promote common IDs from inline params if missing at top level.
-    trace_id = _str_or_none(_pick_field(payload, "trace_id")) or inline_params.get("trace_id")
-    span_id = _str_or_none(_pick_field(payload, "span_id")) or inline_params.get("span_id")
-    request_id = _str_or_none(_pick_field(payload, "request_id")) or inline_params.get("request_id")
-    job_id = _str_or_none(_pick_field(payload, "job_id")) or inline_params.get("job_id")
+    trace_id = _str_or_none(fields.get("trace_id")) or inline_params.get("trace_id")
+    span_id = _str_or_none(fields.get("span_id")) or inline_params.get("span_id")
+    request_id = _str_or_none(fields.get("request_id")) or inline_params.get("request_id")
+    job_id = _str_or_none(fields.get("job_id")) or inline_params.get("job_id")
 
-    return ParsedEvent(
-        seq=record.seq,
+    return _build_event(
+        seq=seq,
         timestamp=ts,
         timestamp_raw=ts_raw,
         severity_raw=str(sev_raw) if sev_raw is not None else None,
@@ -277,23 +392,30 @@ def _parse_json_record(record: RawLogRecord) -> ParsedEvent | None:
         extra=extra,
         inline_params=inline_params,
         raw_redacted=raw,
-        line_start=record.line_start,
-        line_end=record.line_end,
-        byte_offset=record.byte_offset,
-        byte_length=record.byte_length,
+        line_start=line_start,
+        line_end=line_end,
+        byte_offset=byte_offset,
+        byte_length=byte_length,
         source_format="json",
         warnings=warnings,
     )
 
 
-def _parse_plaintext_record(record: RawLogRecord) -> ParsedEvent:
-    raw = record.raw_text
+def _parse_plaintext_raw(
+    seq: int,
+    raw: str,
+    line_start: int,
+    line_end: int,
+    byte_offset: int,
+    byte_length: int,
+    truncated: bool,
+) -> ParsedEvent:
     warnings: list[str] = []
-    if record.truncated:
+    if truncated:
         warnings.append("record_truncated")
 
-    # Detect malformed JSON lines (starts with `{` and failed json.loads).
-    first_line = raw.split("\n", 1)[0]
+    is_multiline = "\n" in raw
+    first_line = raw.split("\n", 1)[0] if is_multiline else raw
     is_malformed = first_line.lstrip().startswith("{")
     if is_malformed:
         warnings.append("malformed_json")
@@ -327,18 +449,19 @@ def _parse_plaintext_record(record: RawLogRecord) -> ParsedEvent:
         svc_match = _SERVICE_PREFIX_RE.match(working)
         if svc_match:
             candidate = svc_match.group("bracket") or svc_match.group("plain")
-            # Avoid capturing exception names like "ValueError:" as services.
             if candidate and not candidate.endswith(("Error", "Exception", "Fault", "Traceback")):
                 service = candidate
                 working = working[svc_match.end() :]
 
-    # Separate stack trace block from headline message.
     stack_trace: str | None = None
-    stack_match = _STACK_START_RE.search(working)
-    if stack_match:
-        head = working[: stack_match.start()].strip()
-        stack_trace = stack_match.group("stack").strip()
-        message = head if head else stack_trace.splitlines()[0]
+    if is_multiline or "Traceback (" in working or "Caused by:" in working:
+        stack_match = _STACK_START_RE.search(working)
+        if stack_match:
+            head = working[: stack_match.start()].strip()
+            stack_trace = stack_match.group("stack").strip()
+            message = head if head else stack_trace.splitlines()[0]
+        else:
+            message = working.strip()
     else:
         message = working.strip()
 
@@ -370,8 +493,8 @@ def _parse_plaintext_record(record: RawLogRecord) -> ParsedEvent:
     exception_type = _extract_exception_type(message, stack_trace)
     error_code = _extract_error_code(message, inline_params)
 
-    return ParsedEvent(
-        seq=record.seq,
+    return _build_event(
+        seq=seq,
         timestamp=ts,
         timestamp_raw=ts_raw,
         severity_raw=severity_raw,
@@ -388,12 +511,13 @@ def _parse_plaintext_record(record: RawLogRecord) -> ParsedEvent:
         span_id=span_id,
         request_id=request_id,
         job_id=job_id,
+        extra={},
         inline_params=inline_params,
         raw_redacted=raw,
-        line_start=record.line_start,
-        line_end=record.line_end,
-        byte_offset=record.byte_offset,
-        byte_length=record.byte_length,
+        line_start=line_start,
+        line_end=line_end,
+        byte_offset=byte_offset,
+        byte_length=byte_length,
         source_format="malformed" if is_malformed else "plaintext",
         warnings=warnings,
     )
@@ -401,7 +525,12 @@ def _parse_plaintext_record(record: RawLogRecord) -> ParsedEvent:
 
 def parse_record(record: RawLogRecord) -> ParsedEvent:
     """Parse a raw log record as JSON/JSONL when possible, else plaintext."""
-    json_event = _parse_json_record(record)
-    if json_event is not None:
-        return json_event
-    return _parse_plaintext_record(record)
+    return parse_raw_tuple(
+        seq=record.seq,
+        raw_text=record.raw_text,
+        line_start=record.line_start,
+        line_end=record.line_end,
+        byte_offset=record.byte_offset,
+        byte_length=record.byte_length,
+        truncated=record.truncated,
+    )

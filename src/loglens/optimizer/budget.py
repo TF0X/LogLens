@@ -172,23 +172,45 @@ class DeterministicBudgetOptimizer(BudgetOptimizer):
         if tokens <= token_budget:
             return payload, text
 
-        # 3. Gracefully downgrade lowest-priority clusters L3 -> L2 -> L1 -> L0.
+        # 3. Gracefully downgrade lowest-priority clusters L3 -> L2 -> L1 -> L0
+        # using binary search within each tier so high-cardinality logs stay fast.
+        n = len(ranked)
         for target_level in (
             DetailLevel.L2_TEMPLATE_SUMMARY,
             DetailLevel.L1_REF_COUNT,
             DetailLevel.L0_OMITTED,
         ):
-            for idx in range(len(ranked) - 1, -1, -1):
-                if ranked[idx].detail_level <= target_level:
-                    continue
-                ranked[idx].detail_level = target_level
-                payload, text, tokens = self._build_payload(
+            prev_level = DetailLevel(target_level + 1)
+
+            def _apply_downgrades(
+                k: int, _tgt: DetailLevel = target_level, _prv: DetailLevel = prev_level
+            ) -> tuple[CompressionPayload, str, int]:
+                for i in range(n):
+                    ranked[i].detail_level = _tgt if i >= n - k else _prv
+                return self._build_payload(
                     metadata, ranked, output_format, tokenizer, include_samples, token_budget
                 )
-                if tokens <= token_budget:
-                    return payload, text
 
-        # Should be unreachable because min_tokens <= token_budget, but guard explicitly.
+            # First check if downgrading all K=n clusters to target_level fits.
+            full_payload, full_text, full_tokens = _apply_downgrades(n)
+            if full_tokens > token_budget:
+                # Still over budget even with all clusters at target_level; continue to next tier.
+                payload, text, tokens = full_payload, full_text, full_tokens
+                continue
+
+            # Binary search smallest k in [1, n] that fits within token_budget.
+            lo, hi = 1, n
+            best_payload, best_text, _ = full_payload, full_text, full_tokens
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                cand_payload, cand_text, cand_tokens = _apply_downgrades(mid)
+                if cand_tokens <= token_budget:
+                    best_payload, best_text = cand_payload, cand_text
+                    hi = mid - 1
+                else:
+                    lo = mid + 1
+            return best_payload, best_text
+
         if tokens > token_budget:
             raise BudgetTooSmallError(
                 requested_budget=token_budget,

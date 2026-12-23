@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 420" width="820" height="420" role="img" aria-labelledby="title desc">
+  <title id="title">Token compression ratio across workloads</title>
+  <desc id="desc">Bar chart showing compression ratios from 413x (10K mixed logs) up to 96,048x (1M unique identifiers).</desc>
+
+  <style>
+    .bg { fill: #ffffff; stroke: #d0d7de; stroke-width: 1; }
+    .title { font: 700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .subtitle { font: 400 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #59636e; }
+    .grid { stroke: #eaeef2; stroke-width: 1; }
+    .axis { stroke: #8c959f; stroke-width: 1; }
+    .tick { font: 500 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #59636e; }
+    .cat { font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .subcat { font: 400 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #59636e; }
+    .val { font: 600 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .badge { font: 600 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #0969da; }
+    .legend { font: 500 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .note { font: 400 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #6e7781; }
+    .bar-orig { fill: #94a3b8; }
+    .bar-opt { fill: #2563eb; }
+    .bar-card { fill: #0d9488; }
+    .bar-comp { fill: #4f46e5; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; stroke: #30363d; }
+      .title { fill: #e6edf3; }
+      .subtitle { fill: #9198a1; }
+      .grid { stroke: #21262d; }
+      .axis { stroke: #484f58; }
+      .tick { fill: #9198a1; }
+      .cat { fill: #e6edf3; }
+      .subcat { fill: #9198a1; }
+      .val { fill: #e6edf3; }
+      .badge { fill: #58a6ff; }
+      .legend { fill: #e6edf3; }
+      .note { fill: #848d97; }
+      .bar-orig { fill: #64748b; }
+      .bar-opt { fill: #3b82f6; }
+      .bar-card { fill: #14b8a6; }
+      .bar-comp { fill: #818cf8; }
+    }
+  </style>
+  <rect class="bg" x="0.5" y="0.5" width="819" height="419" rx="12" />
+  <text class="title" x="32" y="38">Compression Ratio</text>
+  <text class="subtitle" x="32" y="59">Input tokens ÷ output tokens across workloads (linear scale, 0× to 120K×)</text>
+  <line class="axis" x1="78" y1="328.0" x2="784" y2="328.0" />
+  <text class="tick" x="66" y="332.0" text-anchor="end">0×</text>
+  <line class="grid" x1="78" y1="270.5" x2="784" y2="270.5" />
+  <text class="tick" x="66" y="274.5" text-anchor="end">30K×</text>
+  <line class="grid" x1="78" y1="213.0" x2="784" y2="213.0" />
+  <text class="tick" x="66" y="217.0" text-anchor="end">60K×</text>
+  <line class="grid" x1="78" y1="155.5" x2="784" y2="155.5" />
+  <text class="tick" x="66" y="159.5" text-anchor="end">90K×</text>
+  <line class="grid" x1="78" y1="98.0" x2="784" y2="98.0" />
+  <text class="tick" x="66" y="102.0" text-anchor="end">120K×</text>
+  <text class="tick" transform="translate(20, 213.0) rotate(-90)" text-anchor="middle">compression ratio</text>
+  <rect class="bar-comp" x="108.8" y="325.0" width="56" height="3.0" rx="4" />
+  <text class="val" x="136.8" y="317.0" text-anchor="middle">413×</text>
+  <text class="cat" x="136.8" y="352.0" text-anchor="middle">10K mixed</text>
+  <text class="subcat" x="136.8" y="369.0" text-anchor="middle">99.76% red.</text>
+  <rect class="bar-comp" x="226.5" y="321.7" width="56" height="6.3" rx="4" />
+  <text class="val" x="254.5" y="313.7" text-anchor="middle">3.3K×</text>
+  <text class="cat" x="254.5" y="352.0" text-anchor="middle">100K rep.</text>
+  <text class="subcat" x="254.5" y="369.0" text-anchor="middle">99.97% red.</text>
+  <rect class="bar-comp" x="344.2" y="265.4" width="56" height="62.6" rx="4" />
+  <text class="val" x="372.2" y="257.4" text-anchor="middle">32.7K×</text>
+  <text class="cat" x="372.2" y="352.0" text-anchor="middle">1M rep.</text>
+  <text class="subcat" x="372.2" y="369.0" text-anchor="middle">99.997% red.</text>
+  <rect class="bar-comp" x="461.8" y="143.9" width="56" height="184.1" rx="4" />
+  <text class="val" x="489.8" y="135.9" text-anchor="middle">96.0K×</text>
+  <text class="cat" x="489.8" y="352.0" text-anchor="middle">1M uniq. IDs</text>
+  <text class="subcat" x="489.8" y="369.0" text-anchor="middle">99.999% red.</text>
+  <rect class="bar-comp" x="579.5" y="307.5" width="56" height="20.5" rx="4" />
+  <text class="val" x="607.5" y="299.5" text-anchor="middle">10.7K×</text>
+  <text class="cat" x="607.5" y="352.0" text-anchor="middle">120 templ.</text>
+  <text class="subcat" x="607.5" y="369.0" text-anchor="middle">99.991% red.</text>
+  <rect class="bar-comp" x="697.2" y="310.2" width="56" height="17.8" rx="4" />
+  <text class="val" x="725.2" y="302.2" text-anchor="middle">9.3K×</text>
+  <text class="cat" x="725.2" y="352.0" text-anchor="middle">1,000 templ.</text>
+  <text class="subcat" x="725.2" y="369.0" text-anchor="middle">99.989% red.</text>
+  <text class="note" x="32" y="402">Ratios computed from reported input/output token counts. Token reduction does not imply lossless compression.</text>
+</svg>

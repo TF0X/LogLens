@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 410" width="760" height="410" role="img" aria-labelledby="title desc">
+  <title id="title">High-cardinality throughput on 1M events</title>
+  <desc id="desc">Bar chart showing LogLens throughput on 1M unique IDs (9,875/s), 120 templates (10,444/s), and 1,000 templates (8,786/s).</desc>
+
+  <style>
+    .bg { fill: #ffffff; stroke: #d0d7de; stroke-width: 1; }
+    .title { font: 700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .subtitle { font: 400 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #59636e; }
+    .grid { stroke: #eaeef2; stroke-width: 1; }
+    .axis { stroke: #8c959f; stroke-width: 1; }
+    .tick { font: 500 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #59636e; }
+    .cat { font: 600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .subcat { font: 400 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #59636e; }
+    .val { font: 600 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .badge { font: 600 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #0969da; }
+    .legend { font: 500 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .note { font: 400 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #6e7781; }
+    .bar-orig { fill: #94a3b8; }
+    .bar-opt { fill: #2563eb; }
+    .bar-card { fill: #0d9488; }
+    .bar-comp { fill: #4f46e5; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; stroke: #30363d; }
+      .title { fill: #e6edf3; }
+      .subtitle { fill: #9198a1; }
+      .grid { stroke: #21262d; }
+      .axis { stroke: #484f58; }
+      .tick { fill: #9198a1; }
+      .cat { fill: #e6edf3; }
+      .subcat { fill: #9198a1; }
+      .val { fill: #e6edf3; }
+      .badge { fill: #58a6ff; }
+      .legend { fill: #e6edf3; }
+      .note { fill: #848d97; }
+      .bar-orig { fill: #64748b; }
+      .bar-opt { fill: #3b82f6; }
+      .bar-card { fill: #14b8a6; }
+      .bar-comp { fill: #818cf8; }
+    }
+  </style>
+  <rect class="bg" x="0.5" y="0.5" width="759" height="409" rx="12" />
+  <text class="title" x="32" y="38">High-Cardinality Throughput</text>
+  <text class="subtitle" x="32" y="59">1 million persisted events per workload · events/s</text>
+  <line class="axis" x1="78" y1="324.0" x2="724" y2="324.0" />
+  <text class="tick" x="66" y="328.0" text-anchor="end">0</text>
+  <line class="grid" x1="78" y1="267.5" x2="724" y2="267.5" />
+  <text class="tick" x="66" y="271.5" text-anchor="end">3K</text>
+  <line class="grid" x1="78" y1="211.0" x2="724" y2="211.0" />
+  <text class="tick" x="66" y="215.0" text-anchor="end">6K</text>
+  <line class="grid" x1="78" y1="154.5" x2="724" y2="154.5" />
+  <text class="tick" x="66" y="158.5" text-anchor="end">9K</text>
+  <line class="grid" x1="78" y1="98.0" x2="724" y2="98.0" />
+  <text class="tick" x="66" y="102.0" text-anchor="end">12K</text>
+  <text class="tick" transform="translate(22, 211.0) rotate(-90)" text-anchor="middle">events/s</text>
+  <rect class="bar-card" x="141.7" y="138.0" width="88" height="186.0" rx="5" />
+  <text class="val" x="185.7" y="129.0" text-anchor="middle">9,875 /s</text>
+  <text class="cat" x="185.7" y="348.0" text-anchor="middle">Unique IDs</text>
+  <text class="subcat" x="185.7" y="365.0" text-anchor="middle">1 template · 100% coverage</text>
+  <rect class="bar-card" x="357.0" y="127.3" width="88" height="196.7" rx="5" />
+  <text class="val" x="401.0" y="118.3" text-anchor="middle">10,444 /s</text>
+  <text class="cat" x="401.0" y="348.0" text-anchor="middle">120 templates</text>
+  <text class="subcat" x="401.0" y="365.0" text-anchor="middle">120 detected · 93.33% coverage</text>
+  <rect class="bar-card" x="572.3" y="158.5" width="88" height="165.5" rx="5" />
+  <text class="val" x="616.3" y="149.5" text-anchor="middle">8,786 /s</text>
+  <text class="cat" x="616.3" y="348.0" text-anchor="middle">1,000 templates</text>
+  <text class="subcat" x="616.3" y="365.0" text-anchor="middle">1,000 detected · 13% coverage</text>
+  <text class="note" x="32" y="392">Note: High-cardinality hardware configuration should be documented before formal publication.</text>
+</svg>
