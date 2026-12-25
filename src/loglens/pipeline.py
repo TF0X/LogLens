@@ -29,7 +29,7 @@ from loglens.ingestion import (
     stream_line_batches,
     stream_stdin_batches,
 )
-from loglens.models import CompressionMetadata, CompressionPayload, ParsedEvent
+from loglens.models import CompressionMetadata, CompressionPayload, FastEvent, ParsedEvent
 from loglens.normalization import normalize_and_redact
 from loglens.optimizer import BudgetOptimizer, DeterministicBudgetOptimizer
 from loglens.parallel import init_worker, process_raw_batch
@@ -111,7 +111,7 @@ def _tuple_to_event(item: tuple[Any, ...]) -> tuple[ParsedEvent, str, str, float
         pre_masked,
         ts_epoch,
     ) = item
-    ev = ParsedEvent.model_construct(
+    ev = FastEvent(
         seq=seq,
         timestamp=None,
         timestamp_raw=ts_iso,
@@ -141,17 +141,22 @@ def _tuple_to_event(item: tuple[Any, ...]) -> tuple[ParsedEvent, str, str, float
         warnings=[],
         redaction_count=0,
     )
-    return ev, pre_bucket, pre_masked, ts_epoch
+    return ev, pre_bucket, pre_masked, ts_epoch  # type: ignore[return-value]
 
 
 def _event_to_db_row(
     storage_id: int,
-    event: ParsedEvent,
+    event: ParsedEvent | FastEvent,
     ref_id: str,
     store_raw: bool,
     max_raw_bytes: int,
+    ts_iso: str | None = None,
 ) -> tuple[Any, ...]:
-    ts_val = event.timestamp.isoformat() if event.timestamp is not None else event.timestamp_raw
+    ts_val = (
+        ts_iso
+        if ts_iso is not None
+        else (event.timestamp.isoformat() if event.timestamp is not None else event.timestamp_raw)
+    )
     extra_str = json.dumps(event.extra, sort_keys=True, default=str)[:4000] if event.extra else "{}"
     raw_val = event.raw_redacted[:max_raw_bytes] if store_raw else None
     stack_val = event.stack_trace[:max_raw_bytes] if event.stack_trace else None
@@ -389,7 +394,16 @@ class CompressionPipeline:
                 if time_end is None or ts_iso > time_end:
                     time_end = ts_iso
 
-        def _observe_phase2(ev: ParsedEvent, ref_id: str, ts_epoch: float | None = None) -> None:
+        def _observe_phase2(
+            ev: ParsedEvent | FastEvent,
+            ref_id: str,
+            ts_epoch: float | None = None,
+            ts_iso: str | None = None,
+            msg_lower: str | None = None,
+        ) -> None:
+            low = msg_lower
+            if (do_temporal or do_cfg_changes) and low is None and ev.message:
+                low = ev.message.lower()
             if do_temporal:
                 t_tp = time.perf_counter()
                 ep = (
@@ -407,7 +421,7 @@ class CompressionPipeline:
                 activity_hist.add(epoch_s=ep)
                 if ev.severity in ("ERROR", "FATAL"):
                     err_hist.add(epoch_s=ep)
-                if is_mitigation_message(ev.message):
+                if is_mitigation_message(ev.message, text_lower=low):
                     recovery_refs.add(ref_id)
                     if ep is not None and len(mitigation_epochs) < 64:
                         mitigation_epochs.append(ep)
@@ -417,13 +431,16 @@ class CompressionPipeline:
                 t_cc = time.perf_counter()
                 chg = extract_config_change(
                     message=ev.message,
-                    timestamp_raw=ev.timestamp.isoformat()
-                    if ev.timestamp is not None
-                    else ev.timestamp_raw,
+                    timestamp_raw=ts_iso
+                    if ts_iso is not None
+                    else (
+                        ev.timestamp.isoformat() if ev.timestamp is not None else ev.timestamp_raw
+                    ),
                     service=ev.service,
                     ref_id=ref_id,
                     inline_params=ev.inline_params,
                     seq=ev.seq,
+                    msg_lower=low,
                 )
                 if chg is not None:
                     config_change_events.append(chg)
@@ -467,6 +484,7 @@ class CompressionPipeline:
             if workers <= 1:
                 batch_iter = iter(batches)
                 any_p2 = do_temporal or do_cfg_changes or do_stack or (mem_corr is not None)
+                is_drain3_1w = isinstance(self.miner, Drain3TemplateMiner)
                 while True:
                     t0 = time.perf_counter()
                     try:
@@ -504,18 +522,27 @@ class CompressionPipeline:
                             else ev.timestamp_raw
                         )
                         _update_time(ts_iso)
+                        msg_low = ev.message.lower() if (any_p2 or is_drain3_1w) else None
 
                         t0 = time.perf_counter()
-                        match = self.miner.ingest(ev)
+                        if is_drain3_1w:
+                            match = self.miner.ingest(ev, ts_iso=ts_iso, msg_lower=msg_low)  # type: ignore[call-arg]
+                        else:
+                            match = self.miner.ingest(ev)
                         timings["mining_and_params_s"] += time.perf_counter() - t0
 
                         if any_p2:
-                            _observe_phase2(ev, match.ref_id)
+                            _observe_phase2(ev, match.ref_id, ts_iso=ts_iso, msg_lower=msg_low)
 
                         if store is not None and storage_id is not None:
                             db_rows.append(
                                 _event_to_db_row(
-                                    storage_id, ev, match.ref_id, store_raw, max_raw_bytes
+                                    storage_id,
+                                    ev,
+                                    match.ref_id,
+                                    store_raw,
+                                    max_raw_bytes,
+                                    ts_iso=ts_iso,
                                 )
                             )
 
@@ -599,16 +626,22 @@ class CompressionPipeline:
                             for ev_tuple in b_payloads:
                                 t_mine = time.perf_counter()
                                 ev, pre_bucket, pre_masked, ts_epoch = _tuple_to_event(ev_tuple)
+                                ts_iso = ev.timestamp_raw
                                 if is_drain3:
                                     match = self.miner.ingest(
-                                        ev, pre_masked=pre_masked, pre_bucket=pre_bucket
+                                        ev,
+                                        pre_masked=pre_masked,
+                                        pre_bucket=pre_bucket,
+                                        ts_iso=ts_iso,
                                     )
                                 else:
                                     match = self.miner.ingest(ev)
                                 timings["mining_and_params_s"] += time.perf_counter() - t_mine
 
                                 if any_p2:
-                                    _observe_phase2(ev, match.ref_id, ts_epoch=ts_epoch)
+                                    _observe_phase2(
+                                        ev, match.ref_id, ts_epoch=ts_epoch, ts_iso=ts_iso
+                                    )
 
                                 if store is not None and storage_id is not None:
                                     db_rows.append(
@@ -618,6 +651,7 @@ class CompressionPipeline:
                                             match.ref_id,
                                             store_raw,
                                             max_raw_bytes,
+                                            ts_iso=ts_iso,
                                         )
                                     )
 

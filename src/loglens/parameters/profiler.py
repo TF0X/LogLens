@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from collections import Counter
 
 import numpy as np
 
@@ -197,50 +196,80 @@ class ParameterAccumulator:
         self.num_max: float | None = None
         self.num_sum: float = 0.0
         self._num_reservoir: list[float] = []
-        self._unit_counts: Counter[str] = Counter()
+        self._unit_counts: dict[str, int] = {}
 
-        self._value_counts: Counter[str] = Counter()
+        self._value_counts: dict[str, int] = {}
         self._distinct_capped = False
         self._sample_values: list[str] = []
 
     def add(self, raw_value: str) -> None:
-        val = str(raw_value).strip()
-        if not val:
-            return
+        if type(raw_value) is str:
+            val = raw_value
+            if not val:
+                return
+            if val[0] <= " " or val[-1] <= " ":
+                val = val.strip()
+                if not val:
+                    return
+        else:
+            val = str(raw_value).strip()
+            if not val:
+                return
         self.occurrence_count += 1
 
         # Track bounded sample list preserving first-seen diversity.
-        if len(self._sample_values) < 8 and val not in self._sample_values:
-            self._sample_values.append(val)
+        sv = self._sample_values
+        if len(sv) < 8 and val not in sv:
+            sv.append(val)
 
-        # Track bounded value frequency table.
-        if val in self._value_counts:
-            self._value_counts[val] += 1
-        elif len(self._value_counts) < self.max_tracked_values:
-            self._value_counts[val] = 1
+        # Track bounded value frequency table using plain dict (faster than Counter).
+        vc = self._value_counts
+        prev = vc.get(val)
+        if prev is not None:
+            vc[val] = prev + 1
+        elif len(vc) < self.max_tracked_values:
+            vc[val] = 1
         else:
             self._distinct_capped = True
 
-        # Parse numeric values (optionally with units like 3000ms).
-        match = _NUM_WITH_UNIT_RE.match(val)
-        if match:
-            try:
-                num = float(match.group("num"))
-            except ValueError:
-                return
-            self.numeric_count += 1
-            unit = match.group("unit")
-            if unit:
-                self._unit_counts[unit.lower()] += 1
-            self.num_min = num if self.num_min is None else min(self.num_min, num)
-            self.num_max = num if self.num_max is None else max(self.num_max, num)
-            self.num_sum += num
-            if len(self._num_reservoir) < self.max_numeric_reservoir:
-                self._num_reservoir.append(num)
+        # Fast-path pure numeric values (avoids regex sweep for integers/floats).
+        ch0 = val[0]
+        if ch0 in "0123456789-":
+            last_ch = val[-1]
+            num: float | None = None
+            unit: str | None = None
+            if "0" <= last_ch <= "9" or last_ch == ".":
+                try:
+                    num = float(val)
+                except ValueError:
+                    return
+            elif last_ch in "sSmMhHbB%":
+                match = _NUM_WITH_UNIT_RE.match(val)
+                if match is None:
+                    return
+                try:
+                    num = float(match.group("num"))
+                except ValueError:
+                    return
+                unit = match.group("unit")
             else:
-                # Deterministic stride replacement to keep reservoir bounded & reproducible.
-                idx = self.numeric_count % self.max_numeric_reservoir
-                self._num_reservoir[idx] = num
+                return
+
+            self.numeric_count += 1
+            if unit:
+                ul = unit.lower()
+                self._unit_counts[ul] = self._unit_counts.get(ul, 0) + 1
+            nmin = self.num_min
+            self.num_min = num if (nmin is None or num < nmin) else nmin
+            nmax = self.num_max
+            self.num_max = num if (nmax is None or num > nmax) else nmax
+            self.num_sum += num
+            res = self._num_reservoir
+            max_r = self.max_numeric_reservoir
+            if len(res) < max_r:
+                res.append(num)
+            else:
+                res[self.numeric_count % max_r] = num
 
     def summarize(self) -> ParameterSummary:
         distinct_count = len(self._value_counts)
@@ -278,8 +307,10 @@ class ParameterAccumulator:
                 std=std,
             )
 
-        unit = self._unit_counts.most_common(1)[0][0] if self._unit_counts else None
-        top_values = self._value_counts.most_common(5)
+        unit = (
+            max(self._unit_counts.items(), key=lambda kv: kv[1])[0] if self._unit_counts else None
+        )
+        top_values = sorted(self._value_counts.items(), key=lambda kv: -kv[1])[:5]
         has_changes = category == "configuration" and distinct_count > 1
 
         return ParameterSummary(

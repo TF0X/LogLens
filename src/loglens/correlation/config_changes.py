@@ -107,12 +107,18 @@ def extract_config_change(
     ref_id: str,
     inline_params: dict[str, str] | None = None,
     seq: int = 0,
+    msg_lower: str | None = None,
 ) -> dict[str, Any] | None:
     """Detect whether a log event represents a configuration/deployment/rollback change."""
     if not message:
         return None
-    msg_lower = message.lower()
-    if not any(t in msg_lower for t in _FAST_TRIGGERS):
+    low = msg_lower if msg_lower is not None else message.lower()
+    matched_trigger = False
+    for t in _FAST_TRIGGERS:
+        if t in low:
+            matched_trigger = True
+            break
+    if not matched_trigger:
         return None
 
     change_kind: str | None = None

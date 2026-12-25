@@ -314,3 +314,24 @@ def test_benchmark_metrics_catches_spurious_fp_and_missing_window() -> None:
     assert res["anomaly_fn"] == 1
     assert res["failed_request_exact"] is False
     assert res["recovery_correct"] is False
+
+
+def test_fast_mask_message_matches_drain3_logmasker() -> None:
+    from drain3.masking import LogMasker
+
+    from loglens.config import TemplateMinerConfig
+    from loglens.templates.drain3_miner import _build_drain3_config, fast_mask_message
+
+    dcfg = _build_drain3_config(TemplateMinerConfig())
+    masker = LogMasker(dcfg.masking_instructions, dcfg.mask_prefix, dcfg.mask_suffix)
+    samples = [
+        "DB timeout after 3000ms request_id=abc-123",
+        "POST /checkout status=503 latency=1500ms req_id=r42 trace_id=t9 span_id=s1 job_id=j7",
+        "UUID 550e8400-e29b-41d4-a716-446655440000 and aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        "Hex 0xdeadbeef and abcdefabcdefabcdef and 0123456789abcdef0123",
+        "IP 10.0.1.5:8080 ts 2026-12-25T10:00:00.123Z size=512kb pct=99.5%",
+        "Plain message with no numbers",
+        "",
+    ]
+    for s in samples:
+        assert fast_mask_message(s) == masker.mask(s), f"Mismatch for {s!r}"

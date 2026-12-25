@@ -7,7 +7,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
-from loglens.models import ParsedEvent, RawLogRecord
+from loglens.models import FastEvent, ParsedEvent, RawLogRecord
 
 # Standard field aliases for JSON log records.
 _FIELD_ALIASES: dict[str, tuple[str, ...]] = {
@@ -169,14 +169,18 @@ def _extract_exception_type(message: str, stack_trace: str | None) -> str | None
         for line in reversed(lines):
             if line.startswith(("at ", "File ", "...", "Suppressed:")):
                 continue
-            if any(t in line for t in _EXC_TRIGGERS):
-                m = _EXCEPTION_RE.search(line)
-                if m:
-                    return m.group("exc").rsplit(".", 1)[-1]
-    if any(t in message for t in _EXC_TRIGGERS):
-        m = _EXCEPTION_RE.search(message)
-        if m:
-            return m.group("exc").rsplit(".", 1)[-1]
+            for t in _EXC_TRIGGERS:
+                if t in line:
+                    m = _EXCEPTION_RE.search(line)
+                    if m:
+                        return m.group("exc").rsplit(".", 1)[-1]
+                    break
+    for t in _EXC_TRIGGERS:
+        if t in message:
+            m = _EXCEPTION_RE.search(message)
+            if m:
+                return m.group("exc").rsplit(".", 1)[-1]
+            break
     return None
 
 
@@ -185,10 +189,12 @@ def _extract_error_code(message: str, inline: dict[str, str]) -> str | None:
         val = inline.get(key)
         if val is not None:
             return val
-    if any(t in message for t in _ERR_CODE_TRIGGERS):
-        m = _ERROR_CODE_RE.search(message)
-        if m:
-            return m.group("code") or m.group("named")
+    for t in _ERR_CODE_TRIGGERS:
+        if t in message:
+            m = _ERROR_CODE_RE.search(message)
+            if m:
+                return m.group("code") or m.group("named")
+            break
     return None
 
 
@@ -241,9 +247,9 @@ def _build_event(
     byte_length: int,
     source_format: str,
     warnings: list[str],
-) -> ParsedEvent:
-    """Fast constructor avoiding per-event Pydantic schema re-validation overhead."""
-    return ParsedEvent.model_construct(
+) -> FastEvent:
+    """Zero-overhead slotted event constructor for low-end / real-time CPU throughput."""
+    return FastEvent(
         seq=seq,
         timestamp=timestamp,
         timestamp_raw=timestamp_raw,
@@ -269,7 +275,7 @@ def _build_event(
         line_end=line_end,
         byte_offset=byte_offset,
         byte_length=byte_length,
-        source_format=source_format,
+        source_format=source_format,  # type: ignore[arg-type]
         warnings=warnings,
         redaction_count=0,
     )

@@ -50,27 +50,40 @@ class TemporalHistogram:
             self.missing_timestamp_count += count
             return
 
-        if self._prev_epoch_s is not None and ts < self._prev_epoch_s:
+        prev_ep = self._prev_epoch_s
+        if prev_ep is not None and ts < prev_ep:
             self._out_of_order_count += count
         self._prev_epoch_s = ts
 
-        if self.first_epoch_s is None or ts < self.first_epoch_s:
+        expanded = False
+        first_ep = self.first_epoch_s
+        last_ep = self.last_epoch_s
+        if first_ep is None or ts < first_ep:
             self.first_epoch_s = ts
-        if self.last_epoch_s is None or ts > self.last_epoch_s:
+            expanded = True
+        if last_ep is None or ts > last_ep:
             self.last_epoch_s = ts
+            expanded = True
 
-        # Pre-coarsen if span already exceeds the current bucket capacity.
-        span = self.last_epoch_s - self.first_epoch_s
-        min_needed = select_bucket_size(span, self.max_buckets)
-        if min_needed > self.bucket_size_s:
-            self._coarsen_to(min_needed)
+        # Only re-evaluate bucket resolution when the observed time span grows.
+        bsize = self.bucket_size_s
+        if expanded:
+            f_ep = self.first_epoch_s
+            l_ep = self.last_epoch_s
+            if f_ep is not None and l_ep is not None:
+                min_needed = select_bucket_size(l_ep - f_ep, self.max_buckets)
+                if min_needed > bsize:
+                    self._coarsen_to(min_needed)
+                    bsize = self.bucket_size_s
 
-        bkey = floor_bucket(ts, self.bucket_size_s)
-        self.buckets[bkey] = self.buckets.get(bkey, 0) + count
+        bkey = int(ts // bsize) * bsize
+        buckets = self.buckets
+        buckets[bkey] = buckets.get(bkey, 0) + count
 
         # Enforce hard bucket bound via lossless merging.
-        while len(self.buckets) > self.max_buckets:
-            self._coarsen_to(next_bucket_size(self.bucket_size_s))
+        if len(buckets) > self.max_buckets:
+            while len(self.buckets) > self.max_buckets:
+                self._coarsen_to(next_bucket_size(self.bucket_size_s))
 
     def _coarsen_to(self, new_size_s: int) -> None:
         """Merge sparse buckets into coarser `new_size_s` intervals conserving exact totals."""
@@ -78,7 +91,7 @@ class TemporalHistogram:
             return
         merged: dict[int, int] = {}
         for bkey, cnt in self.buckets.items():
-            target = floor_bucket(bkey, new_size_s)
+            target = int(bkey // new_size_s) * new_size_s
             merged[target] = merged.get(target, 0) + cnt
         self.buckets = merged
         self.bucket_size_s = new_size_s

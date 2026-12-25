@@ -278,13 +278,13 @@ features enabled, Linux VM 4 vCPU, Python 3.12.16) using strict window-matched a
 - **12/12** exact unique failed-request matches (unified SQLite/Python `classify_event_outcome`)
 - **0** secret leaks across 25 pattern/idempotency probes and end-to-end `summary`/`expand`/`trace`/`inline_params` checks
 
-Measured Phase 2.1 overhead on the same Linux VM (`o200k_base`, SQLite persisted):
+Measured Phase 2.1 + real-time engine speedups on the same Linux VM (`o200k_base`, SQLite persisted):
 
-- **5K events (`--workers auto` → 1 worker)**: warm-start `1,040.23 ms` (`4,806.7/s`, off) /
-  `1,360.56 ms` (`3,675.0/s`, all-on); cold-start `2,734.34 ms` (off) / `3,041.71 ms` (all-on).
-- **100K events (`workers=4`, `batch_size=10,000`)**: `12.284 s` (`8,140.5/s`, `847.64 MiB`
-  RSS) with Phase 2 off vs `14.692 s` (`6,806.4/s`, `866.10 MiB` RSS) with all Phase 2 flags on
-  (`worker_cpu_s` -15.7%, `temporal_s` -25.7%, `correlation_s` -14.2% vs Phase 2.0).
+- **5K events (`--workers auto` → 1 core)**: cold-start `2,186.72 ms` (off) / `2,196.40 ms`
+  (all-on, both below the `2.74 s` break-even target); warm-start **`707.99 ms`** (`7,062.2/s`,
+  off) / **`843.76 ms`** (`5,925.9/s`, all-on, both below the `< 1 s` stretch target).
+- **100K events (`workers=4`, `batch_size=10,000`)**: **`8.685 s` (`11,513.9/s`)** with Phase 2
+  off vs **`12.005 s` (`8,330.2/s`)** with all Phase 2 flags on (~1.28× faster than Phase 2.0).
 
 See [benchmarks/diagnostic/README.md](benchmarks/diagnostic/README.md) for per-scenario metrics,
 stage breakdowns, and reproduction commands.
@@ -325,9 +325,9 @@ For a reproducible end-to-end sample on the included fixture, run
 - Aggregate memory limits are currently best-effort.
 - Diagnostic benchmarks currently use synthetic scenarios; production RCA accuracy and
   live LLM API re-evaluation with Phase 2 flags enabled remain to be measured.
-- Cold-start 5K latency with all Phase 2 flags enabled (`2.87 s` on Linux VM) exceeds the
-  `2.74 s` break-even target due to Python/CLI import (`728 ms`) and `tiktoken` load (`489 ms`);
-  warm-start runs complete in `1.20 s` (off) / `1.43 s` (all-on).
+- Cold-start 5K runs (`2.19 s` off / `2.20 s` all-on on Linux VM) are now below the `2.74 s`
+  break-even target, though Python/CLI import (`759 ms`) and `tiktoken` load (`547 ms`) still
+  dominate cold CLI startup; warm-start runs complete in `0.71 s` (off) / `0.84 s` (all-on).
 - Continuous window-based processing and remote backend adapters (Loki, Elasticsearch,
   OpenSearch, REST API, MCP server) are not yet implemented.
 

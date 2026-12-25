@@ -34,14 +34,15 @@ _MITIGATION_TRIGGERS = (
 )
 
 
-def is_mitigation_message(text: str) -> bool:
+def is_mitigation_message(text: str, *, text_lower: str | None = None) -> bool:
     """Return True if text describes a mitigation, rollback, or recovery action."""
     if not text:
         return False
-    low = text.lower()
-    if not any(t in low for t in _MITIGATION_TRIGGERS):
-        return False
-    return _MITIGATION_RE.search(text) is not None
+    low = text_lower if text_lower is not None else text.lower()
+    for t in _MITIGATION_TRIGGERS:
+        if t in low:
+            return _MITIGATION_RE.search(text) is not None
+    return False
 
 
 def detect_recovery(

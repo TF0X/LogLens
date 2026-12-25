@@ -18,8 +18,8 @@
     "recovery_total": 11,
     "recovery_accuracy": 1.0,
     "failed_request_exact_matches": "12/12",
-    "total_latency_ms": 6199.25,
-    "peak_tracemalloc_mib": 41.01
+    "total_latency_ms": 5057.05,
+    "peak_tracemalloc_mib": 41.0
   },
   "results": [
     {
@@ -44,8 +44,8 @@
       "anomaly_tp": 1,
       "anomaly_fp": 0,
       "anomaly_fn": 0,
-      "latency_ms": 2402.82,
-      "peak_rss_mib": 178.7
+      "latency_ms": 2084.59,
+      "peak_rss_mib": 177.55
     },
     {
       "scenario": "k8s_crashloop",
@@ -69,8 +69,8 @@
       "anomaly_tp": 1,
       "anomaly_fp": 0,
       "anomaly_fn": 0,
-      "latency_ms": 339.81,
-      "peak_rss_mib": 179.64
+      "latency_ms": 276.15,
+      "peak_rss_mib": 178.46
     },
     {
       "scenario": "oomkilled",
@@ -94,8 +94,8 @@
       "anomaly_tp": 1,
       "anomaly_fp": 0,
       "anomaly_fn": 0,
-      "latency_ms": 318.38,
-      "peak_rss_mib": 179.64
+      "latency_ms": 242.79,
+      "peak_rss_mib": 178.46
     },
     {
       "scenario": "dns_failure",
@@ -119,8 +119,8 @@
       "anomaly_tp": 1,
       "anomaly_fp": 0,
       "anomaly_fn": 0,
-      "latency_ms": 339.42,
-      "peak_rss_mib": 179.64
+      "latency_ms": 270.37,
+      "peak_rss_mib": 178.46
     },
     {
       "scenario": "auth_expired",
@@ -144,8 +144,8 @@
       "anomaly_tp": 1,
       "anomaly_fp": 0,
       "anomaly_fn": 0,
-      "latency_ms": 338.09,
-      "peak_rss_mib": 179.64
+      "latency_ms": 259.8,
+      "peak_rss_mib": 178.46
     },
     {
       "scenario": "redis_connectivity",
@@ -169,8 +169,8 @@
       "anomaly_tp": 1,
       "anomaly_fp": 0,
       "anomaly_fn": 0,
-      "latency_ms": 336.51,
-      "peak_rss_mib": 179.64
+      "latency_ms": 249.12,
+      "peak_rss_mib": 178.46
     },
     {
       "scenario": "deployment_regression",
@@ -194,8 +194,8 @@
       "anomaly_tp": 1,
       "anomaly_fp": 0,
       "anomaly_fn": 0,
-      "latency_ms": 372.79,
-      "peak_rss_mib": 179.64
+      "latency_ms": 273.4,
+      "peak_rss_mib": 178.46
     },
     {
       "scenario": "rate_limiting",
@@ -219,8 +219,8 @@
       "anomaly_tp": 1,
       "anomaly_fp": 0,
       "anomaly_fn": 0,
-      "latency_ms": 336.42,
-      "peak_rss_mib": 179.64
+      "latency_ms": 275.84,
+      "peak_rss_mib": 178.46
     },
     {
       "scenario": "network_timeout",
@@ -244,14 +244,14 @@
       "anomaly_tp": 1,
       "anomaly_fp": 0,
       "anomaly_fn": 0,
-      "latency_ms": 327.36,
-      "peak_rss_mib": 179.64
+      "latency_ms": 247.24,
+      "peak_rss_mib": 178.46
     },
     {
       "scenario": "cascading_failure",
       "has_incident": true,
       "original_tokens": 12266,
-      "compressed_tokens": 2146,
+      "compressed_tokens": 2147,
       "token_reduction_pct": 82.5,
       "template_coverage": 1.0,
       "evidence_recall": 1.0,
@@ -269,8 +269,8 @@
       "anomaly_tp": 1,
       "anomaly_fp": 0,
       "anomaly_fn": 0,
-      "latency_ms": 396.39,
-      "peak_rss_mib": 179.64
+      "latency_ms": 304.97,
+      "peak_rss_mib": 178.46
     },
     {
       "scenario": "overlapping_incidents",
@@ -294,8 +294,8 @@
       "anomaly_tp": 1,
       "anomaly_fp": 0,
       "anomaly_fn": 0,
-      "latency_ms": 335.24,
-      "peak_rss_mib": 179.64
+      "latency_ms": 255.55,
+      "peak_rss_mib": 178.46
     },
     {
       "scenario": "healthy_workload",
@@ -319,8 +319,8 @@
       "anomaly_tp": 0,
       "anomaly_fp": 0,
       "anomaly_fn": 0,
-      "latency_ms": 356.03,
-      "peak_rss_mib": 179.64
+      "latency_ms": 317.24,
+      "peak_rss_mib": 178.46
     }
   ]
 }

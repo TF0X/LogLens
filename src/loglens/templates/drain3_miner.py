@@ -52,7 +52,7 @@ _SEMANTIC_ERROR_KEYWORDS = (
 )
 
 
-def _extract_semantic_signature(event: ParsedEvent) -> str:
+def _extract_semantic_signature(event: ParsedEvent, *, msg_lower: str | None = None) -> str:
     """Build a semantic bucket key so distinct error classes never merge in Drain3."""
     parts: list[str] = []
     if event.exception_type:
@@ -64,17 +64,81 @@ def _extract_semantic_signature(event: ParsedEvent) -> str:
     if event.stack_trace:
         parts.append("stack:1")
 
-    msg_lower = event.message.lower()
-    if any(t in msg_lower for t in _CONFIG_TRIGGERS) and _CONFIG_CHANGE_RE.search(msg_lower):
-        parts.append("cfg:change")
+    low = msg_lower if msg_lower is not None else event.message.lower()
+    for t in _CONFIG_TRIGGERS:
+        if t in low:
+            if _CONFIG_CHANGE_RE.search(low):
+                parts.append("cfg:change")
+            break
 
-    matched_kw = [kw for kw in _SEMANTIC_ERROR_KEYWORDS if kw in msg_lower]
+    matched_kw: list[str] = []
+    for kw in _SEMANTIC_ERROR_KEYWORDS:
+        if kw in low:
+            matched_kw.append(kw)
+            if len(matched_kw) == 3:
+                break
     if matched_kw:
-        parts.append("kw:" + ",".join(sorted(matched_kw[:3])))
+        matched_kw.sort()
+        parts.append("kw:" + ",".join(matched_kw))
 
     if not parts:
         return "default"
     return "|".join(parts)
+
+
+# Precompiled trigger-gated masks matching `_build_drain3_config` instructions identically
+# while skipping regexes whose literal trigger cannot exist in the message (~5-6x faster).
+_M_UUID = re.compile(
+    r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
+)
+_M_TS = re.compile(r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?\b")
+_M_IP = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b")
+_M_REQ_ID = re.compile(r"(?<=request_id=)[^\s,;]+")
+_M_SHORT_REQ_ID = re.compile(r"(?<=req_id=)[^\s,;]+")
+_M_TRACE_ID = re.compile(r"(?<=trace_id=)[^\s,;]+")
+_M_SPAN_ID = re.compile(r"(?<=span_id=)[^\s,;]+")
+_M_JOB_ID = re.compile(r"(?<=job_id=)[^\s,;]+")
+_M_HEX_0X = re.compile(r"\b0x[0-9a-fA-F]+\b")
+_M_HEX_LONG = re.compile(r"\b[0-9a-fA-F]{16,}\b")
+_M_NUM_UNIT = re.compile(
+    r"(?<![A-Za-z0-9_])(-?\d+(?:\.\d+)?)(?=(?:ns|us|µs|ms|s|m|h|b|kb|mb|gb|tb|%)\b)"
+)
+_M_NUM = re.compile(r"(?<![A-Za-z0-9_.-])-?\d+(?:\.\d+)?(?![A-Za-z0-9_.-])")
+_M_ANY_DIGIT = re.compile(r"\d")
+
+
+def fast_mask_message(text: str, prefix: str = "<", suffix: str = ">") -> str:
+    """Exact trigger-gated equivalent of Drain3 `LogMasker.mask()`."""
+    if not text:
+        return text
+    has_digit = _M_ANY_DIGIT.search(text) is not None
+    out = text
+    t_len = len(out)
+    if t_len >= 36 and "-" in out:
+        out = _M_UUID.sub(f"{prefix}UUID{suffix}", out)
+    if has_digit and t_len >= 19 and "-" in out and ":" in out:
+        out = _M_TS.sub(f"{prefix}TS{suffix}", out)
+    if has_digit and "." in out:
+        out = _M_IP.sub(f"{prefix}IP{suffix}", out)
+    if "=" in out:
+        if "request_id=" in out:
+            out = _M_REQ_ID.sub(f"{prefix}ID{suffix}", out)
+        if "req_id=" in out:
+            out = _M_SHORT_REQ_ID.sub(f"{prefix}ID{suffix}", out)
+        if "trace_id=" in out:
+            out = _M_TRACE_ID.sub(f"{prefix}ID{suffix}", out)
+        if "span_id=" in out:
+            out = _M_SPAN_ID.sub(f"{prefix}ID{suffix}", out)
+        if "job_id=" in out:
+            out = _M_JOB_ID.sub(f"{prefix}ID{suffix}", out)
+    if "0x" in out:
+        out = _M_HEX_0X.sub(f"{prefix}HEX{suffix}", out)
+    if len(out) >= 16:
+        out = _M_HEX_LONG.sub(f"{prefix}HEX{suffix}", out)
+    if has_digit:
+        out = _M_NUM_UNIT.sub(f"{prefix}NUM{suffix}", out)
+        out = _M_NUM.sub(f"{prefix}NUM{suffix}", out)
+    return out
 
 
 def _build_drain3_config(cfg: TemplateMinerConfig) -> Drain3CoreConfig:
@@ -309,8 +373,14 @@ class Drain3TemplateMiner(TemplateMiner):
         *,
         pre_masked: str | None = None,
         pre_bucket: str | None = None,
+        ts_iso: str | None = None,
+        msg_lower: str | None = None,
     ) -> MiningMatch:
-        bucket = pre_bucket if pre_bucket is not None else _extract_semantic_signature(event)
+        bucket = (
+            pre_bucket
+            if pre_bucket is not None
+            else _extract_semantic_signature(event, msg_lower=msg_lower)
+        )
         miner = self._get_miner(bucket)
 
         msg = event.message.strip() or event.raw_redacted.strip()
@@ -321,7 +391,7 @@ class Drain3TemplateMiner(TemplateMiner):
         cached_cluster_id: int | None = None
         masked_key: tuple[str, str] | None = None
         if self._cache_max > 0:
-            masked = pre_masked if pre_masked is not None else self._masker.mask(drain_input)
+            masked = pre_masked if pre_masked is not None else fast_mask_message(drain_input)
             masked_key = (bucket, masked)
             cached_cluster_id = self._template_cache.get(masked_key)
             if cached_cluster_id is not None:
@@ -380,12 +450,16 @@ class Drain3TemplateMiner(TemplateMiner):
         state.count += 1
         state.severity_counts[event.severity] += 1
 
-        ts_iso = event.timestamp.isoformat() if event.timestamp else event.timestamp_raw
-        if ts_iso:
-            if state.first_seen is None or ts_iso < state.first_seen:
-                state.first_seen = ts_iso
-            if state.last_seen is None or ts_iso > state.last_seen:
-                state.last_seen = ts_iso
+        ts_val = (
+            ts_iso
+            if ts_iso is not None
+            else (event.timestamp.isoformat() if event.timestamp else event.timestamp_raw)
+        )
+        if ts_val:
+            if state.first_seen is None or ts_val < state.first_seen:
+                state.first_seen = ts_val
+            if state.last_seen is None or ts_val > state.last_seen:
+                state.last_seen = ts_val
 
         if event.service and len(state.services) < 64:
             state.services.add(event.service)

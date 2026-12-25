@@ -1,97 +1,97 @@
 {
   "startup": {
-    "cli_import_startup_ms": 1053.68,
-    "tiktoken_init_ms": 585.23
+    "cli_import_startup_ms": 758.56,
+    "tiktoken_init_ms": 547.37
   },
   "cold_start_5k_ms": {
-    "phase1_only": 2734.34,
-    "phase2_all": 3041.71
+    "phase1_only": 2186.72,
+    "phase2_all": 2196.4
   },
   "warm_start_5k": {
     "phase1_only": {
-      "duration_ms": 1040.23,
-      "events_per_sec": 4806.7,
+      "duration_ms": 707.99,
+      "events_per_sec": 7062.2,
       "workers_used": 1,
       "stage_timings_s": {
-        "ingestion_s": 0.0273,
+        "ingestion_s": 0.023,
         "worker_cpu_s": 0.0,
-        "tokenization_s": 0.1003,
-        "parse_norm_redact_s": 0.3347,
-        "mining_and_params_s": 0.4052,
+        "tokenization_s": 0.1026,
+        "parse_norm_redact_s": 0.184,
+        "mining_and_params_s": 0.253,
         "temporal_s": 0.0,
         "stacktrace_s": 0.0,
         "config_change_s": 0.0,
         "correlation_s": 0.0,
         "anomaly_s": 0.0,
-        "sqlite_enqueue_s": 0.0437,
-        "budget_and_serialize_s": 0.004,
-        "session_finalize_s": 0.0017,
-        "sqlite_writer_io_s": 0.0434
+        "sqlite_enqueue_s": 0.042,
+        "budget_and_serialize_s": 0.0034,
+        "session_finalize_s": 0.0011,
+        "sqlite_writer_io_s": 0.0418
       }
     },
     "phase2_all": {
-      "duration_ms": 1360.56,
-      "events_per_sec": 3675.0,
+      "duration_ms": 843.76,
+      "events_per_sec": 5925.9,
       "workers_used": 1,
       "stage_timings_s": {
-        "ingestion_s": 0.0349,
+        "ingestion_s": 0.0255,
         "worker_cpu_s": 0.0,
-        "tokenization_s": 0.1099,
-        "parse_norm_redact_s": 0.382,
-        "mining_and_params_s": 0.438,
-        "temporal_s": 0.1013,
+        "tokenization_s": 0.0853,
+        "parse_norm_redact_s": 0.1931,
+        "mining_and_params_s": 0.2421,
+        "temporal_s": 0.0719,
         "stacktrace_s": 0.0,
-        "config_change_s": 0.0429,
-        "correlation_s": 0.0807,
-        "anomaly_s": 0.0018,
-        "sqlite_enqueue_s": 0.0454,
-        "budget_and_serialize_s": 0.0048,
+        "config_change_s": 0.0144,
+        "correlation_s": 0.0724,
+        "anomaly_s": 0.0021,
+        "sqlite_enqueue_s": 0.0423,
+        "budget_and_serialize_s": 0.0041,
         "session_finalize_s": 0.0016,
-        "sqlite_writer_io_s": 0.0451
+        "sqlite_writer_io_s": 0.0421
       }
     }
   },
   "throughput_100k": {
     "phase1_w4_off": {
-      "runtime_s": 12.284,
-      "events_per_sec": 8140.5,
-      "peak_rss_mib": 847.64,
+      "runtime_s": 8.685,
+      "events_per_sec": 11513.9,
+      "peak_rss_mib": 846.27,
       "stage_timings_s": {
-        "ingestion_s": 0.9205,
-        "worker_cpu_s": 2.8984,
+        "ingestion_s": 0.9312,
+        "worker_cpu_s": 1.9791,
         "tokenization_s": 0.0,
         "parse_norm_redact_s": 0.0,
-        "mining_and_params_s": 5.9651,
+        "mining_and_params_s": 2.7745,
         "temporal_s": 0.0,
         "stacktrace_s": 0.0,
         "config_change_s": 0.0,
         "correlation_s": 0.0,
         "anomaly_s": 0.0,
-        "sqlite_enqueue_s": 1.9091,
-        "budget_and_serialize_s": 0.0034,
-        "session_finalize_s": 0.0048,
-        "sqlite_writer_io_s": 1.9029
+        "sqlite_enqueue_s": 2.4881,
+        "budget_and_serialize_s": 0.0031,
+        "session_finalize_s": 0.0049,
+        "sqlite_writer_io_s": 2.4835
       }
     },
     "phase2_w4_on": {
-      "runtime_s": 14.692,
-      "events_per_sec": 6806.4,
-      "peak_rss_mib": 866.1,
+      "runtime_s": 12.005,
+      "events_per_sec": 8330.2,
+      "peak_rss_mib": 876.78,
       "stage_timings_s": {
-        "ingestion_s": 1.0916,
-        "worker_cpu_s": 2.1881,
+        "ingestion_s": 0.9618,
+        "worker_cpu_s": 1.788,
         "tokenization_s": 0.0,
         "parse_norm_redact_s": 0.0,
-        "mining_and_params_s": 5.5487,
-        "temporal_s": 1.557,
+        "mining_and_params_s": 3.1998,
+        "temporal_s": 1.2812,
         "stacktrace_s": 0.0,
-        "config_change_s": 0.3858,
-        "correlation_s": 1.3884,
-        "anomaly_s": 0.0018,
-        "sqlite_enqueue_s": 1.7177,
-        "budget_and_serialize_s": 0.0047,
-        "session_finalize_s": 0.0055,
-        "sqlite_writer_io_s": 1.7121
+        "config_change_s": 0.2365,
+        "correlation_s": 1.511,
+        "anomaly_s": 0.0017,
+        "sqlite_enqueue_s": 1.9802,
+        "budget_and_serialize_s": 0.005,
+        "session_finalize_s": 0.1225,
+        "sqlite_writer_io_s": 1.9751
       }
     }
   }

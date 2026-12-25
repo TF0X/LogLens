@@ -55,8 +55,8 @@ windows (unmatched anomalies count as FP, unmatched windows count as FN) and com
 | False-positive rate (`healthy_workload`) | **0.0000** |
 | Recovery accuracy (incident scenarios) | **11 / 11 (1.0000)** |
 | Failed-request exact matches | **12 / 12** |
-| Total evaluation latency (12 scenarios) | 6,199.25 ms |
-| Peak `tracemalloc` memory | 41.01 MiB |
+| Total evaluation latency (12 scenarios) | 5,057.05 ms |
+| Peak `tracemalloc` memory | 41.00 MiB |
 
 ### Phase 2.1 Regression Checks (`tests/test_phase21_correctness.py`)
 
@@ -64,43 +64,48 @@ windows (unmatched anomalies count as FP, unmatched windows count as FN) and com
 - **Failed-request counting**: exact parity (`5/5`) between SQLite and in-memory modes using unified `classify_event_outcome(severity, message, error_code, exception_type)` (eliminated divergent SQL `LIKE '% 5__'` heuristics).
 - **Recovery matrix**: **8/8** regression cases (`RECOVERED`, `ONGOING` tail, `ONGOING` sustained, `PARTIAL_RECOVERY` declining tail, `PARTIAL_RECOVERY` post-mitigation, `RECURRENT` second taller, `RECURRENT` last bucket, `INSUFFICIENT_DATA` missing logs).
 - **Anomaly stress cases**: catches `split_4x3` multi-template incidents, `step_on_60pct` sustained outages, and `short_fatal_3` bursts, with **0 false positives** on heavy-tailed healthy traffic with GC pauses.
+- **Masking parity**: `fast_mask_message(s) == LogMasker.mask(s)` verified exact across UUIDs (including digitless), timestamps, IPs, IDs, hex tokens, units, and plain messages.
 
-## Phase 2.1 Performance & Overhead Profiling (Linux VM)
+## Low-End CPU & Real-Time Performance Profiling (Linux VM)
 
 Source: [`reports/phase2_perf_vm.json`](reports/phase2_perf_vm.json) (Ubuntu 24.04, 4 vCPU,
 Python 3.12.16, `o200k_base`, SQLite persisted). Separate from the Windows AMD Ryzen 5 3550H
 baselines in [`../README.md`](../README.md).
 
-### Startup & 5K-Event Latency
+Key hot-path optimizations (zero behavior change):
+- Slotted `@dataclass(slots=True)` `FastEvent` replacing per-event Pydantic `model_construct`
+  (eliminated 560K `dict.pop` + 620K `set.add` per 20K events).
+- Trigger-gated `fast_mask_message()` replacing unconditional 12-regex Drain3 `LogMasker.mask()`.
+- Single-pass `ts_iso` & `msg_lower` reuse across parsing, Drain3, temporal, config, and SQLite.
+- C-level substring prescreen in `Redactor` (~11× faster than 45-branch `re.IGNORECASE` regex).
+- Fast numeric path + plain dicts in `ParameterAccumulator.add()`.
+- Skip `select_bucket_size()` in `TemporalHistogram.add()` unless bounds expand; forward pre-parsed
+  `ts_epoch` from workers.
+- Replaced `any(genexpr)` loops with plain loops and switched `tiktoken` to `encode_ordinary()`.
 
-`--workers auto` selects 1 worker automatically for files under 1 MiB to avoid multiprocessing
-spawn overhead.
+### Startup & 5K-Event Latency (`--workers auto` → 1 core)
 
-| Measurement | Phase 1 Only | Phase 2.1 All-On | Change vs Phase 2.0 |
-| --- | ---: | ---: | --- |
-| CLI import startup | 1,053.68 ms | — | (cold VM load) |
-| `tiktoken` initialization | 585.23 ms | — | `o200k_base` load |
-| Cold-start 5K (`w=1`) | 2,734.34 ms | 3,041.71 ms | includes higher startup import variance |
-| Warm-start 5K (`w=1`) | **1,040.23 ms** (4,806.7/s) | **1,360.56 ms** (3,675.0/s) | **-13.2% off / -5.0% on** |
-| `parse_norm_redact_s` (5K) | **0.3347 s** | **0.3820 s** | **-37.0% off / -30.0% on** (C-substring prescreen) |
+| Measurement | Phase 2.0 (`f4a74fe`) | Optimized (Now) | Speedup |
+| --- | ---: | ---: | ---: |
+| CLI import startup | 728.16 ms | 758.56 ms | — |
+| `tiktoken` initialization | 488.58 ms | 547.37 ms | — |
+| Cold-start 5K (Phase 1 only) | 2,617.12 ms | **2,186.72 ms** | **1.20×** (below 2.74s break-even) |
+| Cold-start 5K (Phase 2 all-on) | 2,870.46 ms | **2,196.40 ms** | **1.31×** (below 2.74s break-even) |
+| Warm-start 5K (Phase 1 only) | 1,198.69 ms (4,171/s) | **707.99 ms (7,062/s)** | **1.69×** (below 1s stretch) |
+| Warm-start 5K (Phase 2 all-on) | 1,431.69 ms (3,492/s) | **843.76 ms (5,926/s)** | **1.70×** (below 1s stretch) |
+| `parse_norm_redact_s` (5K, off) | 0.5312 s | **0.1840 s** | **2.89×** |
+| `mining_and_params_s` (5K, off) | 0.3904 s | **0.2530 s** | **1.54×** |
 
 ### 100K-Event Throughput (`workers=4`, `batch_size=10,000`)
 
-| Configuration | Runtime | Throughput | Aggregate Peak RSS |
-| --- | ---: | ---: | ---: |
-| Phase 1 only (features off) | 12.284 s | 8,140.5 events/s | 847.64 MiB |
-| Phase 2.1 all-on (`temporal`, `correlate`, `anomalies`, `stacktraces`) | **14.692 s** | **6,806.4 events/s** | 866.10 MiB |
+| Configuration | Phase 2.0 (`f4a74fe`) | Optimized (Now) | Throughput | Aggregate Peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| Phase 1 only (features off) | 11.135 s | **8.685 s** | **11,513.9 events/s** | 846.27 MiB |
+| Phase 2 all-on | 15.324 s | **12.005 s** | **8,330.2 events/s** | 876.78 MiB |
 
-Phase 2.1 stage improvements on 100K all-on (vs Phase 2.0 `f4a74fe`):
-- `worker_cpu_s`: `2.5954 s` → **`2.1881 s`** (**-15.7%**)
-- `temporal_s`: `2.0964 s` → **`1.5570 s`** (**-25.7%**, pre-parsed `ts_epoch` forwarded from workers)
-- `correlation_s`: `1.6188 s` → **`1.3884 s`** (**-14.2%**, removed 3 redundant SQL `COUNT(DISTINCT)` scans)
-- `mining_and_params_s`: `5.5487 s`
-- `sqlite_enqueue_s`: `1.7177 s` (`sqlite_writer_io_s`: `1.7121 s`)
-- `config_change_s`: `0.3858 s`
-- `session_finalize_s`: `0.0055 s`
-- `budget_and_serialize_s`: `0.0047 s`
-- `anomaly_s`: `0.0018 s`
+Single-core 20K-event stream measurement (separate run, SQLite persisted):
+- Phase 1 `o200k_base`: **3.293 s (6,073 ev/s)** | `approx`: **2.669 s (7,494 ev/s)**
+- Phase 2 all-on `o200k_base`: **4.052 s (4,936 ev/s)** | `approx`: **3.369 s (5,937 ev/s)**
 
 ## Reproduction
 
