@@ -80,8 +80,8 @@ def _choose_mp_context(start_method: str) -> multiprocessing.context.BaseContext
     return multiprocessing.get_context("spawn")
 
 
-def _tuple_to_event(item: tuple[Any, ...]) -> tuple[ParsedEvent, str, str]:
-    """Reconstruct lightweight ParsedEvent + precomputed bucket/mask from worker tuple."""
+def _tuple_to_event(item: tuple[Any, ...]) -> tuple[ParsedEvent, str, str, float | None]:
+    """Reconstruct lightweight ParsedEvent + precomputed bucket/mask/epoch from worker tuple."""
     (
         seq,
         ts_iso,
@@ -109,6 +109,7 @@ def _tuple_to_event(item: tuple[Any, ...]) -> tuple[ParsedEvent, str, str]:
         source_format,
         pre_bucket,
         pre_masked,
+        ts_epoch,
     ) = item
     ev = ParsedEvent.model_construct(
         seq=seq,
@@ -140,7 +141,7 @@ def _tuple_to_event(item: tuple[Any, ...]) -> tuple[ParsedEvent, str, str]:
         warnings=[],
         redaction_count=0,
     )
-    return ev, pre_bucket, pre_masked
+    return ev, pre_bucket, pre_masked, ts_epoch
 
 
 def _event_to_db_row(
@@ -388,10 +389,16 @@ class CompressionPipeline:
                 if time_end is None or ts_iso > time_end:
                     time_end = ts_iso
 
-        def _observe_phase2(ev: ParsedEvent, ref_id: str) -> None:
+        def _observe_phase2(ev: ParsedEvent, ref_id: str, ts_epoch: float | None = None) -> None:
             if do_temporal:
                 t_tp = time.perf_counter()
-                ep = normalize_timestamp_utc(timestamp=ev.timestamp, timestamp_raw=ev.timestamp_raw)
+                ep = (
+                    ts_epoch
+                    if ts_epoch is not None
+                    else normalize_timestamp_utc(
+                        timestamp=ev.timestamp, timestamp_raw=ev.timestamp_raw
+                    )
+                )
                 hist = histograms.get(ref_id)
                 if hist is None:
                     hist = TemporalHistogram(max_buckets=self.config.temporal.max_buckets)
@@ -591,7 +598,7 @@ class CompressionPipeline:
                             db_rows = []
                             for ev_tuple in b_payloads:
                                 t_mine = time.perf_counter()
-                                ev, pre_bucket, pre_masked = _tuple_to_event(ev_tuple)
+                                ev, pre_bucket, pre_masked, ts_epoch = _tuple_to_event(ev_tuple)
                                 if is_drain3:
                                     match = self.miner.ingest(
                                         ev, pre_masked=pre_masked, pre_bucket=pre_bucket
@@ -601,7 +608,7 @@ class CompressionPipeline:
                                 timings["mining_and_params_s"] += time.perf_counter() - t_mine
 
                                 if any_p2:
-                                    _observe_phase2(ev, match.ref_id)
+                                    _observe_phase2(ev, match.ref_id, ts_epoch=ts_epoch)
 
                                 if store is not None and storage_id is not None:
                                     db_rows.append(
@@ -699,9 +706,11 @@ class CompressionPipeline:
                     and storage_id is not None
                     and hasattr(store, "compute_correlations")
                 ):
+                    cluster_meta = {c.ref_id: (c.error_code, c.exception_type) for c in clusters}
                     correlations_data = store.compute_correlations(
                         storage_id,
                         max_relationships=self.config.correlation.max_relationships,
+                        cluster_meta=cluster_meta,
                     )
                 elif mem_corr is not None:
                     correlations_data = mem_corr.summarize(
@@ -734,6 +743,7 @@ class CompressionPipeline:
                     histograms=histograms,
                     burst_summaries=temporal_by_ref,
                     baseline=baseline_profile,
+                    error_histogram=err_hist,
                     total_events=event_count,
                     duration_seconds=dur_s,
                     session_start_epoch=activity_hist.first_epoch_s,

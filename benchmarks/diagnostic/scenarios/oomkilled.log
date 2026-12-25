@@ -257,3 +257,6 @@ INFO api-gateway: Healthcheck ok status=200 request_id=bg-00080
 2026-12-20T18:22:53.666Z FATAL kubelet: Container terminated error_code=OOMKilled exit_code=137 pod=worker-0 request_id=oom-015
 2026-12-20T18:22:58.111Z FATAL kubelet: Container terminated error_code=OOMKilled exit_code=137 pod=worker-1 request_id=oom-016
 2026-12-20T18:23:02.555Z FATAL kubelet: Container terminated error_code=OOMKilled exit_code=137 pod=worker-2 request_id=oom-017
+2026-12-20T18:24:37.000Z FATAL kubelet: Container terminated error_code=OOMKilled exit_code=137 pod=worker-0 request_id=oom-res-000
+2026-12-20T18:26:13.500Z FATAL kubelet: Container terminated error_code=OOMKilled exit_code=137 pod=worker-1 request_id=oom-res-001
+2026-12-20T18:27:50.000Z FATAL kubelet: Container terminated error_code=OOMKilled exit_code=137 pod=worker-2 request_id=oom-res-002

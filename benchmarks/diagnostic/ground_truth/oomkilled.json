@@ -3,7 +3,7 @@
   "has_incident": true,
   "incident_window_start": "2026-12-20T18:21:47.000Z",
   "incident_window_end": "2026-12-20T18:23:17.000Z",
-  "unique_failed_requests": 18,
+  "unique_failed_requests": 21,
   "expected_keywords": [
     "OOMKilled"
   ],

@@ -105,6 +105,7 @@ def process_raw_batch(
                 warnings.append(w)
 
         ts_iso = ev.timestamp.isoformat() if ev.timestamp is not None else ev.timestamp_raw
+        ts_epoch = ev.timestamp.timestamp() if ev.timestamp is not None else None
         if ts_iso:
             if time_start is None or ts_iso < time_start:
                 time_start = ts_iso
@@ -146,6 +147,7 @@ def process_raw_batch(
                 ev.source_format,
                 pre_bucket,
                 pre_masked,
+                ts_epoch,
             )
         )
 

@@ -155,8 +155,10 @@ def _build_scenario(idx: int, name: str, rng: random.Random) -> None:
                 "expected_recovery": "ONGOING",
             }
         )
+        gt["incident_window_end"] = _iso(base, duration_s)
+        span = max(90.0, duration_s - inc_start)
         for i in range(24):
-            t = inc_start + (i / 24) * 88
+            t = inc_start + (i / 23) * (span - 2.0)
             lines.append(
                 f"{_iso(base, t)} ERROR kubelet: Back-off restarting failed container "
                 f"error_code=CrashLoopBackOff pod=billing-{i % 2} request_id=k8s-cl-{i:03d}"
@@ -165,7 +167,7 @@ def _build_scenario(idx: int, name: str, rng: random.Random) -> None:
     elif name == "oomkilled":
         gt.update(
             {
-                "unique_failed_requests": 18,
+                "unique_failed_requests": 21,
                 "expected_keywords": ["OOMKilled"],
                 "expected_recovery": "PARTIAL_RECOVERY",
             }
@@ -175,6 +177,13 @@ def _build_scenario(idx: int, name: str, rng: random.Random) -> None:
             lines.append(
                 f"{_iso(base, t)} FATAL kubelet: Container terminated "
                 f"error_code=OOMKilled exit_code=137 pod=worker-{i % 3} request_id=oom-{i:03d}"
+            )
+        # Low-rate trailing residual OOMs after peak (genuinely partial recovery, not full stop).
+        for r in range(3):
+            t = inc_end + 80 + r * ((duration_s - inc_end - 90) / 2.0)
+            lines.append(
+                f"{_iso(base, t)} FATAL kubelet: Container terminated "
+                f"error_code=OOMKilled exit_code=137 pod=worker-{r % 3} request_id=oom-res-{r:03d}"
             )
 
     elif name == "dns_failure":

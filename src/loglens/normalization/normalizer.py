@@ -70,6 +70,7 @@ def normalize_and_redact(event: ParsedEvent, redactor: Redactor) -> ParsedEvent:
         event.stack_trace, cnt = redactor.redact_text(event.stack_trace)
         total_redactions += cnt
 
+    orig_raw = event.raw_redacted
     event.raw_redacted, cnt = redactor.redact_text(event.raw_redacted)
     total_redactions += cnt
 
@@ -78,15 +79,46 @@ def normalize_and_redact(event: ParsedEvent, redactor: Redactor) -> ParsedEvent:
         total_redactions += cnt
 
     if event.inline_params:
+        _safe_id_keys = frozenset({"request_id", "req_id", "trace_id", "span_id", "job_id"})
+        raw_changed = event.raw_redacted != orig_raw
         redacted_inline: dict[str, str] = {}
         for k, v in event.inline_params.items():
             red_v, cnt = redactor.redact_value(k, v)
-            redacted_inline[k] = str(red_v)
+            s_val = str(red_v)
+            # Close indirect leakage where structured/header redaction (e.g. Cookie: a=1; b=2
+            # or connection_string=Server=db;User=sa) masked a sub-pair inside raw_redacted.
+            if (
+                raw_changed
+                and cnt == 0
+                and k.lower() not in _safe_id_keys
+                and v
+                and (f"{k}={v}" in orig_raw or f'{k}="{v}"' in orig_raw or f"{k}='{v}'" in orig_raw)
+                and (
+                    f"{k}={v}" not in event.raw_redacted
+                    and f'{k}="{v}"' not in event.raw_redacted
+                    and f"{k}='{v}'" not in event.raw_redacted
+                )
+            ):
+                s_val = redactor.placeholder
+                total_redactions += 1
+            redacted_inline[k] = s_val
             total_redactions += cnt
         event.inline_params = redacted_inline
 
-    # Ensure ID fields themselves cannot smuggle bearer/JWT/secret values.
-    for attr in ("trace_id", "span_id", "request_id", "job_id"):
+    # Ensure ID and metadata fields themselves cannot smuggle bearer/JWT/secret values.
+    for attr in (
+        "trace_id",
+        "span_id",
+        "request_id",
+        "job_id",
+        "service",
+        "host",
+        "namespace",
+        "pod",
+        "container",
+        "exception_type",
+        "error_code",
+    ):
         val = getattr(event, attr)
         if val is not None:
             red_v, cnt = redactor.redact_text(val)

@@ -158,6 +158,7 @@ def compute_correlations_from_sqlite(
     *,
     max_relationships: int = 20,
     max_groups_scanned: int = 100_000,
+    cluster_meta: dict[str, tuple[str | None, str | None]] | None = None,
 ) -> dict[str, Any]:
     """Compute exact cross-template correlations and deduplicated failed requests via SQLite.
 
@@ -168,58 +169,25 @@ def compute_correlations_from_sqlite(
     group_stats: dict[tuple[tuple[str, ...], tuple[str, ...], IdKind], dict[str, Any]] = {}
     total_unique_ids: dict[str, int] = {}
 
-    # Exact deduplicated failed-request count using explicit outcome rules.
-    failed_req_row = conn.execute(
-        """
-        SELECT COUNT(DISTINCT request_id) FROM events
-        WHERE storage_id = ? AND request_id IS NOT NULL AND request_id != ''
-          AND (
-              severity IN ('ERROR', 'FATAL')
-              OR message LIKE '% 5__' OR message LIKE '%status=5%' OR message LIKE '%HTTP 5%'
-          )
-        """,
-        (storage_id,),
-    ).fetchone()
-    unique_failed_requests = int(failed_req_row[0]) if failed_req_row else 0
+    if cluster_meta is None:
+        crows = conn.execute(
+            "SELECT ref_id, error_code, exception_type FROM clusters WHERE storage_id = ?",
+            (storage_id,),
+        ).fetchall()
+        cluster_meta = {r[0]: (r[1], r[2]) for r in crows}
 
-    failed_trace_row = conn.execute(
-        """
-        SELECT COUNT(DISTINCT trace_id) FROM events
-        WHERE storage_id = ? AND trace_id IS NOT NULL AND trace_id != ''
-          AND (
-              severity IN ('ERROR', 'FATAL')
-              OR message LIKE '% 5__' OR message LIKE '%status=5%' OR message LIKE '%HTTP 5%'
-          )
-        """,
-        (storage_id,),
-    ).fetchone()
-    unique_failed_traces = int(failed_trace_row[0]) if failed_trace_row else 0
-
-    # Unique request count for valid failure-rate denominators.
-    total_req_row = conn.execute(
-        """
-        SELECT COUNT(DISTINCT request_id) FROM events
-        WHERE storage_id = ? AND request_id IS NOT NULL AND request_id != ''
-        """,
-        (storage_id,),
-    ).fetchone()
-    total_unique_requests = int(total_req_row[0]) if total_req_row else 0
+    unique_failed_requests = 0
+    unique_failed_traces = 0
+    total_unique_requests = 0
 
     pair_counts: Counter[tuple[str, str, IdKind]] = Counter()
     pair_outcomes: dict[tuple[str, str], set[str]] = {}
     truncated = False
 
     for kind in ("request_id", "trace_id", "job_id"):
-        cnt_row = conn.execute(
-            f"SELECT COUNT(DISTINCT {kind}) FROM events "
-            f"WHERE storage_id = ? AND {kind} IS NOT NULL AND {kind} != ''",
-            (storage_id,),
-        ).fetchone()
-        total_unique_ids[kind] = int(cnt_row[0]) if cnt_row else 0
-        if total_unique_ids[kind] == 0:
-            continue
-
-        # Aggregate only identifiers appearing in multiple events (bounded streaming scan).
+        # Stream events grouped by identifier and classify with the EXACT same
+        # classify_event_outcome(severity, message, error_code, exception_type) logic
+        # used in BoundedCorrelationAccumulator.
         cur = conn.execute(
             f"""
             SELECT {kind}, ref_id, service, severity, message, timestamp, seq
@@ -234,15 +202,23 @@ def compute_correlations_from_sqlite(
         refs: set[str] = set()
         svcs: dict[str, int] = {}
         outcomes: set[str] = set()
+        id_has_failure = False
+        id_count = 0
         scanned = 0
 
         def _flush(
             _refs: set[str],
             _svcs: dict[str, int],
             _outcomes: set[str],
+            _has_fail: bool,
             _kind: IdKind = kind,
         ) -> None:
-            nonlocal scanned, truncated
+            nonlocal scanned, truncated, unique_failed_requests, unique_failed_traces
+            if _has_fail:
+                if _kind == "request_id":
+                    unique_failed_requests += 1
+                elif _kind == "trace_id":
+                    unique_failed_traces += 1
             if len(_refs) < 2 and len(_svcs) < 2:
                 return
             if scanned >= max_groups_scanned:
@@ -272,19 +248,30 @@ def compute_correlations_from_sqlite(
             id_val, ref_id, service, severity, message, _ts, seq = row
             if id_val != cur_id:
                 if cur_id is not None:
-                    _flush(refs, svcs, outcomes)
+                    _flush(refs, svcs, outcomes, id_has_failure)
                 cur_id = id_val
+                id_count += 1
                 refs = set()
                 svcs = {}
                 outcomes = set()
+                id_has_failure = False
             refs.add(ref_id)
             if service and service not in svcs and len(svcs) < 16:
                 svcs[service] = seq
-            is_fail, out_lbl = classify_event_outcome(severity, message)
-            if is_fail and out_lbl and len(outcomes) < 5:
-                outcomes.add(out_lbl)
+            err_code, exc_type = cluster_meta.get(ref_id, (None, None))
+            is_fail, out_lbl = classify_event_outcome(
+                severity, message, error_code=err_code, exception_type=exc_type
+            )
+            if is_fail:
+                id_has_failure = True
+                if out_lbl and len(outcomes) < 5:
+                    outcomes.add(out_lbl)
         if cur_id is not None:
-            _flush(refs, svcs, outcomes)
+            _flush(refs, svcs, outcomes, id_has_failure)
+
+        total_unique_ids[kind] = id_count
+        if kind == "request_id":
+            total_unique_requests = id_count
 
     for (ra, rb, kind), cnt in pair_counts.items():
         graph.add_cluster_edge(

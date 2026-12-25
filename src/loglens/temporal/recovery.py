@@ -70,18 +70,54 @@ def detect_recovery(
         "reason": "Insufficient temporal samples to classify recovery.",
     }
 
-    timeline, start_b, end_b = error_histogram.dense_timeline()
-    if not timeline or start_b is None or end_b is None or len(timeline) < 3:
+    if not error_histogram.buckets:
         return result
 
-    bsize = error_histogram.bucket_size_s
-    num_slots = int((end_b - start_b) // bsize) + 1
-    if num_slots != len(timeline):
-        return result
+    # Project onto the complete observation window (union of activity & error bounds)
+    # so recovery after an incident spike is not clipped to the last error event.
+    act_timeline: list[int] | None = None
+    if activity_histogram is not None and activity_histogram.buckets:
+        bounds_s: list[float] = [float(min(error_histogram.buckets))]
+        bounds_e: list[float] = [float(max(error_histogram.buckets))]
+        if error_histogram.first_epoch_s is not None:
+            bounds_s.append(error_histogram.first_epoch_s)
+        if error_histogram.last_epoch_s is not None:
+            bounds_e.append(error_histogram.last_epoch_s)
+        bounds_s.append(float(min(activity_histogram.buckets)))
+        bounds_e.append(float(max(activity_histogram.buckets)))
+        if activity_histogram.first_epoch_s is not None:
+            bounds_s.append(activity_histogram.first_epoch_s)
+        if activity_histogram.last_epoch_s is not None:
+            bounds_e.append(activity_histogram.last_epoch_s)
 
+        win_start = min(bounds_s)
+        win_end = max(bounds_e)
+        mb = max(error_histogram.max_buckets, activity_histogram.max_buckets)
+        timeline, start_b, bsize = error_histogram.project_onto_window(
+            win_start, win_end, max_buckets=mb
+        )
+        act_timeline, _a_start, _a_bsize = activity_histogram.project_onto_window(
+            win_start, win_end, max_buckets=mb
+        )
+        if len(timeline) < 3:
+            return result
+    else:
+        timeline, start_b, end_b = error_histogram.dense_timeline()
+        if not timeline or start_b is None or end_b is None or len(timeline) < 3:
+            return result
+        bsize = error_histogram.bucket_size_s
+        num_slots = int((end_b - start_b) // bsize) + 1
+        if num_slots != len(timeline):
+            return result
+
+    tail_start = max(0, len(timeline) - min_sustained_buckets)
+    tail_err = timeline[tail_start:]
     peak_idx = max(range(len(timeline)), key=lambda i: timeline[i])
     peak_val = timeline[peak_idx]
-    if peak_val < peak_count_min:
+    total_err = sum(timeline)
+    if peak_val < peak_count_min and not (
+        total_err >= max(8, peak_count_min * 3) and sum(tail_err) > 0
+    ):
         result["reason"] = (
             "Peak event count below minimum threshold for incident recovery analysis."
         )
@@ -95,19 +131,10 @@ def detect_recovery(
     result["peak_window"] = format_window(peak_epoch, peak_epoch + bsize)
 
     # Check activity coverage in trailing window to avoid mistaking missing logs for recovery.
-    tail_start = max(0, len(timeline) - min_sustained_buckets)
-    tail_err = timeline[tail_start:]
     trailing_covered = True
-    if activity_histogram is not None and activity_histogram.buckets:
-        tail_activity = 0
-        for slot_i in range(tail_start, len(timeline)):
-            slot_start = start_b + slot_i * bsize
-            slot_end = slot_start + bsize
-            for act_b, act_cnt in activity_histogram.buckets.items():
-                act_end = act_b + activity_histogram.bucket_size_s
-                if act_b < slot_end and act_end > slot_start:
-                    tail_activity += act_cnt
-        trailing_covered = tail_activity > 0
+    if act_timeline is not None:
+        tail_act = act_timeline[tail_start:]
+        trailing_covered = sum(tail_act) > 0
     result["coverage_observed"] = trailing_covered
 
     # Determine baseline tolerance per bucket.
@@ -116,6 +143,7 @@ def detect_recovery(
         if baseline_rate_per_bucket is not None
         else max(0.0, min(1.0, peak_val * 0.1))
     )
+    quiet_thresh = max(0.0, base_tol * 1.5) if baseline_rate_per_bucket is not None else 0.0
     high_thresh = max(2.0, peak_val * 0.5)
 
     # Count post-peak residual failures.
@@ -123,20 +151,26 @@ def detect_recovery(
     residual = sum(post_peak)
     result["residual_failures"] = residual
 
+    # Check for recurrence across the ENTIRE timeline:
+    # high spike -> quiet bucket(s) -> second high spike (>= high_thresh).
+    saw_first_spike = False
+    saw_quiet_gap = False
+    for val in timeline:
+        if not saw_first_spike:
+            if val >= high_thresh:
+                saw_first_spike = True
+        elif not saw_quiet_gap:
+            if val <= quiet_thresh:
+                saw_quiet_gap = True
+        elif val >= high_thresh:
+            result["state"] = "RECURRENT"
+            result["reason"] = "Failure rate returned toward baseline then spiked again."
+            return result
+
     if not post_peak or len(post_peak) < min_sustained_buckets:
         result["state"] = "ONGOING"
         result["reason"] = "Peak occurs at or near end of observation window."
         return result
-
-    # Check for recurrence: peak -> low/baseline -> second spike >= high_thresh.
-    saw_drop = False
-    for val in post_peak[:-1]:
-        if val <= max(1.0, base_tol * 1.5):
-            saw_drop = True
-        elif saw_drop and val >= high_thresh:
-            result["state"] = "RECURRENT"
-            result["reason"] = "Failure rate returned toward baseline then spiked again."
-            return result
 
     if all(v == 0 for v in tail_err):
         if not trailing_covered:
@@ -146,7 +180,7 @@ def detect_recovery(
                 "missing logs cannot be treated as recovery."
             )
             return result
-        if activity_histogram is None and residual == 0:
+        if act_timeline is None and residual == 0:
             # No background activity stream provided: conservatively note partial/recovered only
             # if mitigation occurred or we have explicit baseline return with active coverage.
             result["state"] = "PARTIAL_RECOVERY" if mitigation_epochs else "INSUFFICIENT_DATA"
@@ -155,6 +189,24 @@ def detect_recovery(
                 "to confirm healthy traffic."
             )
             return result
+        if residual > 0 and mitigation_epochs:
+            # Explicit mitigation/rollback followed by residual errors before quieting down.
+            mit_after = [t for t in mitigation_epochs if t >= peak_epoch]
+            if mit_after:
+                last_mit = max(mit_after)
+                res_after_mit = sum(
+                    cnt
+                    for idx, cnt in enumerate(timeline)
+                    if (start_b + idx * bsize) >= last_mit and cnt > 0
+                )
+                if res_after_mit > 0:
+                    result["state"] = "PARTIAL_RECOVERY"
+                    result["residual_failures"] = res_after_mit
+                    result["reason"] = (
+                        f"Mitigation observed with {res_after_mit} post-mitigation residual "
+                        "failure(s) before trailing zero-error window."
+                    )
+                    return result
         result["state"] = "RECOVERED"
         result["reason"] = (
             "Sustained zero-error trailing window with observed background log activity."

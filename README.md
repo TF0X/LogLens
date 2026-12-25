@@ -264,24 +264,27 @@ xychart-beta horizontal
 > not establish general diagnostic accuracy, production performance, or guaranteed cost
 > savings. Additional workloads, repeated trials, and model comparisons are required.
 
-## Phase 2 Diagnostic Benchmark (Synthetic, Linux VM)
+## Phase 2.1 Diagnostic Benchmark & Hardening (Synthetic, Linux VM)
 
 Across 12 reproducible synthetic incident scenarios (`o200k_base`, `--budget 4096`, all Phase 2
-features enabled, Linux VM 4 vCPU, Python 3.12.16):
+features enabled, Linux VM 4 vCPU, Python 3.12.16) using strict window-matched anomaly scoring:
 
-- **84.92%** average token reduction
+- **84.97%** average token reduction
 - **100%** template coverage and diagnostic evidence recall
-- **0.7645** average incident window IoU (lowest: `network_timeout` at `0.2121`)
-- **1.0000** anomaly precision, **1.0000** anomaly recall, **0.0000** false-positive rate
-  on `healthy_workload`
-- **1.0000** unique failed-request accuracy across all 12 scenarios
+- **0.7757** average anomaly-window IoU
+- **1.0000** anomaly precision, **1.0000** recall, **1.0000** F1 (**0.0000** FPR on
+  `healthy_workload`; 11 TP / 0 FP / 0 FN)
+- **11/11** incident recovery accuracy (plus **8/8** recovery regression matrix in tests)
+- **12/12** exact unique failed-request matches (unified SQLite/Python `classify_event_outcome`)
+- **0** secret leaks across 25 pattern/idempotency probes and end-to-end `summary`/`expand`/`trace`/`inline_params` checks
 
-Measured Phase 2 overhead on the same Linux VM (`o200k_base`, SQLite persisted):
+Measured Phase 2.1 overhead on the same Linux VM (`o200k_base`, SQLite persisted):
 
-- **5K events (`--workers auto` → 1 worker)**: cold-start `2,617.12 ms` (off) / `2,870.46 ms`
-  (all-on); warm-start `1,198.69 ms` (off, `4,171.2/s`) / `1,431.69 ms` (all-on, `3,492.4/s`).
-- **100K events (`workers=4`, `batch_size=10,000`)**: `11.135 s` (`8,980.5/s`, `833.45 MiB`
-  RSS) with Phase 2 off vs `15.324 s` (`6,525.6/s`, `862.16 MiB` RSS) with all Phase 2 flags on.
+- **5K events (`--workers auto` → 1 worker)**: warm-start `1,040.23 ms` (`4,806.7/s`, off) /
+  `1,360.56 ms` (`3,675.0/s`, all-on); cold-start `2,734.34 ms` (off) / `3,041.71 ms` (all-on).
+- **100K events (`workers=4`, `batch_size=10,000`)**: `12.284 s` (`8,140.5/s`, `847.64 MiB`
+  RSS) with Phase 2 off vs `14.692 s` (`6,806.4/s`, `866.10 MiB` RSS) with all Phase 2 flags on
+  (`worker_cpu_s` -15.7%, `temporal_s` -25.7%, `correlation_s` -14.2% vs Phase 2.0).
 
 See [benchmarks/diagnostic/README.md](benchmarks/diagnostic/README.md) for per-scenario metrics,
 stage breakdowns, and reproduction commands.

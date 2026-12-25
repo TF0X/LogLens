@@ -19,6 +19,26 @@ from loglens.temporal.histogram import TemporalHistogram
 from loglens.temporal.windows import format_window
 
 _LATENCY_NAMES = ("duration", "latency", "elapsed", "wait_ms", "duration_ms", "rtt", "time_ms")
+_DISCRETE_PARAM_NAMES = frozenset(
+    {
+        "status",
+        "http_status",
+        "status_code",
+        "code",
+        "error_code",
+        "exit_code",
+        "port",
+        "pid",
+        "attempt",
+        "retry",
+        "retries",
+        "count",
+        "seq",
+        "line",
+        "shard",
+        "worker",
+    }
+)
 
 
 def _dominant_severity(severity_counts: dict[str, int]) -> str:
@@ -32,12 +52,53 @@ def _severity_rank(sev: str) -> int:
     return {"TRACE": 0, "DEBUG": 1, "INFO": 2, "WARN": 3, "ERROR": 4, "FATAL": 5}.get(sev, -1)
 
 
+def _find_step_change_window(timeline: list[int]) -> tuple[int, int, int] | None:
+    """Detect a sustained error step-on / step-off regime where median masks the burst.
+
+    Returns `(start_idx, end_idx_exclusive, active_sum)` when at least 3 quiet (`0`)
+    buckets coexist with a contiguous elevated run (`>= 3` buckets, `sum >= 8`, avg `>= 2`).
+    """
+    if len(timeline) < 6:
+        return None
+    zero_buckets = sum(1 for v in timeline if v == 0)
+    if zero_buckets < 3:
+        return None
+    # Find longest contiguous run of elevated (>= 1) buckets containing substantial mass.
+    best: tuple[int, int, int] | None = None
+    i = 0
+    n = len(timeline)
+    while i < n:
+        if timeline[i] >= 1:
+            j = i
+            total = 0
+            while j < n and timeline[j] >= 1:
+                total += timeline[j]
+                j += 1
+            run_len = j - i
+            avg = total / run_len
+            if (
+                run_len >= 3
+                and total >= 8
+                and (
+                    avg >= 2.0
+                    or (run_len >= 4 and zero_buckets >= 4 and total >= 10 and avg >= 1.5)
+                )
+                and (best is None or total > best[2])
+            ):
+                best = (i, j, total)
+            i = j
+        else:
+            i += 1
+    return best
+
+
 def detect_anomalies(
     clusters: list[EventCluster],
     *,
     histograms: dict[str, TemporalHistogram] | None = None,
     burst_summaries: dict[str, dict[str, Any]] | None = None,
     baseline: BaselineProfile | None = None,
+    error_histogram: TemporalHistogram | None = None,
     total_events: int = 0,
     duration_seconds: float = 0.0,
     session_start_epoch: float | None = None,
@@ -81,6 +142,7 @@ def detect_anomalies(
         increase_label: str | None = None,
         window_label: str | None = None,
         window_start_epoch: float | None = None,
+        window_end_epoch: float | None = None,
         observed_facts: dict[str, Any] | None = None,
         inference: str = "",
     ) -> None:
@@ -98,6 +160,7 @@ def detect_anomalies(
                 "increase": increase_label,
                 "window": window_label,
                 "window_start_epoch": window_start_epoch,
+                "window_end_epoch": window_end_epoch,
                 "observed_facts": observed_facts or {},
                 "inference": inference,
                 "source_mode": "historical_baseline"
@@ -115,7 +178,10 @@ def detect_anomalies(
         if baseline is not None and baseline.error_rate is not None and obs_err_rate is not None:
             diff_pp = (obs_err_rate - baseline.error_rate) * 100.0
             ratio = safe_rate_ratio(obs_err_rate, baseline.error_rate)
-            if diff_pp >= cfg.error_rate_increase_pp and (ratio is None or ratio >= 2.0):
+            if (
+                diff_pp >= cfg.error_rate_increase_pp
+                or (diff_pp >= 2.0 and ratio is not None and ratio >= 4.0)
+            ) and (ratio is None or ratio >= 2.0):
                 err_refs = [
                     c.ref_id
                     for c in clusters
@@ -161,10 +227,15 @@ def detect_anomalies(
         burst = bursts.get(c.ref_id)
         win_label = burst.get("peak_window_label") if burst else None
         win_start_ep = None
+        win_end_ep = None
         if burst and burst.get("peak_window_start"):
             from loglens.temporal.windows import normalize_timestamp_utc
 
             win_start_ep = normalize_timestamp_utc(timestamp_raw=burst["peak_window_start"])
+        if burst and burst.get("peak_window_end"):
+            from loglens.temporal.windows import normalize_timestamp_utc
+
+            win_end_ep = normalize_timestamp_utc(timestamp_raw=burst["peak_window_end"])
 
         err_count = c.severity_counts.get("ERROR", 0) + c.severity_counts.get("FATAL", 0)
         is_error_tmpl = err_count > 0
@@ -193,6 +264,7 @@ def detect_anomalies(
                     else None
                 ),
                 window_start_epoch=win_start_ep or (hist.first_epoch_s if hist else None),
+                window_end_epoch=win_end_ep or (hist.last_epoch_s if hist else None),
                 observed_facts={"count": c.count, "template": c.template},
                 inference="Template was not present in the supplied baseline file.",
             )
@@ -215,6 +287,7 @@ def detect_anomalies(
                         increase_label=f"{ratio:.0f}x" if ratio >= 10 else f"{ratio:.1f}x",
                         window_label=win_label,
                         window_start_epoch=win_start_ep,
+                        window_end_epoch=win_end_ep,
                         observed_facts={
                             "baseline_rate_per_min": round(b_tmpl.rate_per_min, 3),
                             "observed_rate_per_min": round(obs_rate, 3),
@@ -227,8 +300,10 @@ def detect_anomalies(
                     f"frequency_spike:{c.ref_id}: count={c.count} < min={cfg.min_samples}"
                 )
 
-        # 2c. Self-baseline temporal burst spike projected onto the FULL session timeline.
-        if hist is not None and hist.timestamped_count >= cfg.min_samples:
+        # 2c. Self-baseline temporal burst & step-change detection on the FULL session timeline.
+        # Allow short concentrated ERROR/FATAL bursts (>= 3 events) to be evaluated too.
+        min_burst_samples = min(cfg.min_samples, 3) if is_error_tmpl else cfg.min_samples
+        if hist is not None and hist.timestamped_count >= min_burst_samples:
             if g_start is not None and g_end is not None and g_end > g_start:
                 timeline, tl_start, tl_bsize = hist.project_onto_window(g_start, g_end)
             else:
@@ -240,6 +315,7 @@ def detect_anomalies(
                 peak_idx = max(range(len(timeline)), key=lambda i: timeline[i])
                 peak_bucket_val = timeline[peak_idx]
                 med = float(statistics.median(timeline))
+                zero_frac = sum(1 for v in timeline if v == 0) / len(timeline)
                 mz = modified_z_score(float(peak_bucket_val), [float(x) for x in timeline])
                 iqr = compute_iqr_bounds([float(x) for x in timeline], cfg.iqr_multiplier)
 
@@ -280,7 +356,15 @@ def detect_anomalies(
                     burst["bucket_label"] = format_interval(tl_bsize)
                     win_label = burst["peak_window_label"]
                     win_start_ep = p_start_ep
+                    win_end_ep = p_end_ep
 
+                is_short_error_burst = (
+                    is_error_tmpl
+                    and hist.timestamped_count < cfg.min_samples
+                    and peak_bucket_val >= 3
+                    and med == 0.0
+                    and conc >= 60.0
+                )
                 is_mad_spike = mz is not None and mz >= cfg.mad_threshold
                 is_iqr_spike = (
                     iqr is not None
@@ -288,18 +372,44 @@ def detect_anomalies(
                     and (ratio_vs_med is None or ratio_vs_med >= cfg.spike_ratio_threshold)
                 )
                 is_zero_var_burst = (
-                    med == 0.0 and peak_bucket_val >= max(2, cfg.min_samples // 2) and conc >= 50.0
+                    med == 0.0
+                    and peak_bucket_val >= max(2, cfg.min_samples // 2)
+                    and (
+                        conc >= 30.0
+                        or (is_error_tmpl and peak_bucket_val >= 3 and zero_frac >= 0.5)
+                    )
                 )
+                step_win = _find_step_change_window(timeline) if is_error_tmpl else None
 
                 # Guard against noisy Poisson fluctuations on steady INFO/WARN background traffic.
                 if is_error_tmpl:
-                    significant = (is_mad_spike or is_iqr_spike or is_zero_var_burst) and (
-                        conc >= 35.0
-                        or (ratio_vs_med is not None and ratio_vs_med >= cfg.spike_ratio_threshold)
-                    )
+                    if hist.timestamped_count < cfg.min_samples:
+                        significant = is_short_error_burst
+                    else:
+                        significant = (
+                            (is_mad_spike or is_iqr_spike or is_zero_var_burst)
+                            and (
+                                conc >= 30.0
+                                or (med == 0.0 and peak_bucket_val >= 3 and zero_frac >= 0.5)
+                                or (
+                                    ratio_vs_med is not None
+                                    and ratio_vs_med >= cfg.spike_ratio_threshold
+                                )
+                            )
+                        ) or step_win is not None
+                        # If median masked a sustained step-on/step-off outage, use step window.
+                        if step_win is not None and not (
+                            is_mad_spike or is_iqr_spike or is_zero_var_burst
+                        ):
+                            lo_s, hi_s, s_total = step_win
+                            p_start_ep = float(tl_start + lo_s * tl_bsize)
+                            p_end_ep = float(tl_start + hi_s * tl_bsize)
+                            p_count = s_total
+                            conc = round((p_count / max(1, hist.timestamped_count)) * 100.0, 2)
                 else:
                     significant = (
                         (is_mad_spike or is_iqr_spike)
+                        and peak_bucket_val >= max(5, cfg.min_samples)
                         and conc >= 55.0
                         and (ratio_vs_med is not None and ratio_vs_med >= 4.0)
                     )
@@ -334,6 +444,7 @@ def detect_anomalies(
                             increase_label=ratio_lbl,
                             window_label=format_window(p_start_ep, p_end_ep),
                             window_start_epoch=p_start_ep,
+                            window_end_epoch=p_end_ep,
                             observed_facts={
                                 "peak_count": p_count,
                                 "concentration_pct": conc,
@@ -362,6 +473,7 @@ def detect_anomalies(
                     observed_label=new_dom,
                     window_label=win_label,
                     window_start_epoch=win_start_ep,
+                    window_end_epoch=win_end_ep,
                     observed_facts={
                         "baseline_severities": b_tmpl.severity_counts,
                         "observed_severities": c.severity_counts,
@@ -394,6 +506,7 @@ def detect_anomalies(
                         increase_label=f"{lat_ratio:.2f}x",
                         window_label=win_label,
                         window_start_epoch=win_start_ep,
+                        window_end_epoch=win_end_ep,
                         observed_facts={
                             "param": p.name,
                             "baseline_p95": b_param["p95"],
@@ -401,10 +514,24 @@ def detect_anomalies(
                         },
                         inference="Observed p95 latency exceeded baseline ratio threshold.",
                     )
-            elif p.numeric.std is not None and p.numeric.std > 0 and p.numeric.p50 is not None:
-                # Extreme max vs p50/std (zero-variance safe because std > 0).
+            elif (
+                pname_l not in _DISCRETE_PARAM_NAMES
+                and p.numeric.std is not None
+                and p.numeric.std > 0
+                and p.numeric.p50 is not None
+                and p.numeric.count >= max(20, cfg.min_samples)
+            ):
+                # Require strong tail separation to prevent false positives on normal
+                # heavy-tailed healthy traffic (e.g. exponential latency + GC pauses).
                 z_max = (p.numeric.max - p.numeric.avg) / p.numeric.std
-                if z_max >= 4.0 and p.numeric.count >= max(10, cfg.min_samples):
+                z_req = 6.0 if is_error_tmpl else 10.0
+                p95_mult = 2.5 if is_error_tmpl else 8.0
+                tail_ok = (
+                    p.numeric.p95 is None
+                    or p.numeric.p95 <= 0
+                    or p.numeric.max >= p.numeric.p95 * p95_mult
+                )
+                if z_max >= z_req and tail_ok:
                     _emit(
                         kind="parameter_outlier",
                         title=f"Numeric outlier ({p.name})",
@@ -417,6 +544,7 @@ def detect_anomalies(
                         increase_label=f"{z_max:.1f} sd",
                         window_label=win_label,
                         window_start_epoch=win_start_ep,
+                        window_end_epoch=win_end_ep,
                         observed_facts={
                             "param": p.name,
                             "min": p.numeric.min,
@@ -426,6 +554,91 @@ def detect_anomalies(
                             "z_score": round(z_max, 2),
                         },
                         inference="Observed maximum value is far above template distribution.",
+                    )
+
+    # 2f. Aggregate error-histogram fallback when an incident is split across many small
+    # templates (each below `min_samples`) so no per-template spike fired.
+    if (
+        error_histogram is not None
+        and error_histogram.timestamped_count >= cfg.min_samples
+        and g_start is not None
+        and g_end is not None
+        and g_end > g_start
+    ):
+        err_tl, err_tl_start, err_bsize = error_histogram.project_onto_window(g_start, g_end)
+        if len(err_tl) >= 4:
+            e_peak_idx = max(range(len(err_tl)), key=lambda i: err_tl[i])
+            e_peak_val = err_tl[e_peak_idx]
+            e_med = float(statistics.median(err_tl))
+            e_mz = modified_z_score(float(e_peak_val), [float(x) for x in err_tl])
+            e_step = _find_step_change_window(err_tl)
+            e_zero_frac = sum(1 for v in err_tl if v == 0) / len(err_tl)
+
+            agg_fire = (
+                (e_mz is not None and e_mz >= cfg.mad_threshold and e_peak_val >= 3)
+                or (e_med == 0.0 and e_peak_val >= 4 and e_zero_frac >= 0.5)
+                or (e_step is not None)
+            )
+            if agg_fire:
+                if e_step is not None and not (e_med == 0.0 and e_peak_val >= 4):
+                    lo_e, hi_e, e_cnt = e_step
+                else:
+                    lo_e = hi_e = e_peak_idx
+                    floor_e = max(1, int(e_med + 1)) if e_med > 0 else 1
+                    while lo_e > 0 and err_tl[lo_e - 1] >= floor_e and err_tl[lo_e - 1] > e_med:
+                        lo_e -= 1
+                    while (
+                        hi_e < len(err_tl) - 1
+                        and err_tl[hi_e + 1] >= floor_e
+                        and err_tl[hi_e + 1] > e_med
+                    ):
+                        hi_e += 1
+                    hi_e += 1
+                    e_cnt = sum(err_tl[lo_e:hi_e])
+                ep_s = float(err_tl_start + lo_e * err_bsize)
+                ep_e = float(err_tl_start + hi_e * err_bsize)
+                # Only emit when no per-template spike anomaly already overlaps this window.
+                covered = any(
+                    a["kind"] == "frequency_spike"
+                    and a.get("window_start_epoch") is not None
+                    and a.get("window_end_epoch") is not None
+                    and a["window_start_epoch"] < ep_e
+                    and a["window_end_epoch"] > ep_s
+                    for a in anomalies
+                )
+                if not covered:
+                    top_err = sorted(
+                        (
+                            c
+                            for c in clusters
+                            if c.severity_counts.get("ERROR", 0) + c.severity_counts.get("FATAL", 0)
+                            > 0
+                        ),
+                        key=lambda x: -x.count,
+                    )[:5]
+                    bsize_min = max(err_bsize / 60.0, 1.0 / 60.0)
+                    _emit(
+                        kind="error_rate_spike",
+                        title="Aggregate error spike",
+                        ref_id=top_err[0].ref_id if top_err else None,
+                        score=min(92.0, 52.0 + min(35.0, e_cnt * 0.6)),
+                        evidence_refs=[c.ref_id for c in top_err],
+                        services=sorted({s for c in top_err for s in c.services}),
+                        baseline_label=f"{(e_med / bsize_min):.2f} events/min (median)",
+                        observed_label=f"{(e_peak_val / bsize_min):.2f} events/min (peak)",
+                        increase_label=(f"{(e_peak_val / e_med):.1f}x" if e_med > 0 else "burst"),
+                        window_label=format_window(ep_s, ep_e),
+                        window_start_epoch=ep_s,
+                        window_end_epoch=ep_e,
+                        observed_facts={
+                            "peak_count": e_cnt,
+                            "total_errors": error_histogram.timestamped_count,
+                            "bucket_size_s": err_bsize,
+                        },
+                        inference=(
+                            "Aggregate ERROR/FATAL burst detected across multiple templates "
+                            "(provisional self-baseline)."
+                        ),
                     )
 
     # 3. Sudden disappearance of previously common baseline templates.

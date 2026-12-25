@@ -70,12 +70,21 @@ def evaluate_all(*, budget: int = 4096, tokenizer: str = "o200k_base") -> dict:
 
     precision = round(tp / (tp + fp), 4) if (tp + fp) > 0 else 0.0
     recall = round(tp / (tp + fn), 4) if (tp + fn) > 0 else 0.0
+    f1 = (
+        round((2.0 * precision * recall) / (precision + recall), 4)
+        if (precision + recall) > 0
+        else 0.0
+    )
     fpr = round(fp / max(1, sum(1 for r in results if not r["has_incident"])), 4)
     avg_red = round(sum(r["token_reduction_pct"] for r in results) / len(results), 2)
     avg_cov = round(sum(r["template_coverage"] for r in results) / len(results), 4)
     avg_ev_rec = round(sum(r["evidence_recall"] for r in results) / len(results), 4)
     ious = [r["window_iou"] for r in results if r["window_iou"] is not None]
     avg_iou = round(sum(ious) / len(ious), 4) if ious else 0.0
+    rec_items = [r["recovery_correct"] for r in results if r["recovery_correct"] is not None]
+    rec_hits = sum(1 for x in rec_items if x)
+    rec_acc = round(rec_hits / len(rec_items), 4) if rec_items else 0.0
+    failed_exact_hits = sum(1 for r in results if r["failed_request_exact"])
 
     report = {
         "scenarios": len(results),
@@ -86,9 +95,17 @@ def evaluate_all(*, budget: int = 4096, tokenizer: str = "o200k_base") -> dict:
             "avg_template_coverage": avg_cov,
             "avg_evidence_recall": avg_ev_rec,
             "avg_window_iou": avg_iou,
+            "anomaly_tp": tp,
+            "anomaly_fp": fp,
+            "anomaly_fn": fn,
             "anomaly_precision": precision,
             "anomaly_recall": recall,
+            "anomaly_f1": f1,
             "false_positive_rate": fpr,
+            "recovery_correct": rec_hits,
+            "recovery_total": len(rec_items),
+            "recovery_accuracy": rec_acc,
+            "failed_request_exact_matches": f"{failed_exact_hits}/{len(results)}",
             "total_latency_ms": round(total_ms, 2),
             "peak_tracemalloc_mib": round(peak_mem_mib, 2),
         },

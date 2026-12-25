@@ -691,6 +691,23 @@ class SQLiteEvidenceStore(EvidenceStoreBase):
             detail_level=row["detail_level"],
         )
 
+    def _redactor_from_session(
+        self, session_row: sqlite3.Row, override: Redactor | None
+    ) -> Redactor:
+        """Reconstruct session's RedactionConfig so expand/trace match ingestion redaction."""
+        if override is not None:
+            return override
+        from loglens.config import RedactionConfig
+
+        try:
+            cfg_dict = json.loads(session_row["config_json"] or "{}")
+            red_dict = cfg_dict.get("redaction")
+            if isinstance(red_dict, dict):
+                return Redactor(RedactionConfig.model_validate(red_dict))
+        except (ValueError, TypeError):
+            pass
+        return Redactor(RedactionConfig(enabled=bool(session_row["redaction_enabled"])))
+
     def _materialize_raw(
         self,
         row: sqlite3.Row,
@@ -701,22 +718,25 @@ class SQLiteEvidenceStore(EvidenceStoreBase):
         """Return (redacted_raw_text, source_status)."""
         stored = row["raw_redacted"]
         source_path = session_row["source_path"]
+        should_redact = bool(session_row["redaction_enabled"]) or redactor.enabled
         if session_row["source_type"] == "file" and source_path and not source_modified:
             try:
                 disk_text = read_file_slice(source_path, row["byte_offset"], row["byte_length"])
-                if session_row["redaction_enabled"]:
+                if should_redact:
                     disk_text, _ = redactor.redact_text(disk_text)
                 return disk_text, "file_offset"
             except OSError:
                 pass
         if stored is not None:
             status = "file_modified_fallback" if source_modified else "stored"
-            if session_row["redaction_enabled"]:
+            if should_redact:
                 stored, _ = redactor.redact_text(stored)
             return stored, status
         fallback = row["message"]
         if row["stack_trace"]:
             fallback = f"{fallback}\n{row['stack_trace']}"
+        if should_redact:
+            fallback, _ = redactor.redact_text(fallback)
         return fallback, "file_modified_fallback" if source_modified else "stored"
 
     def expand(
@@ -817,11 +837,18 @@ class SQLiteEvidenceStore(EvidenceStoreBase):
                 for cr in ctx_rows:
                     seq_to_row.setdefault(cr["seq"], cr)
 
-        active_redactor = redactor or Redactor()
+        active_redactor = self._redactor_from_session(srow, redactor)
+        should_redact = bool(srow["redaction_enabled"]) or active_redactor.enabled
         events: list[ExpandedEvent] = []
         for seq in sorted(seq_to_row):
             r = seq_to_row[seq]
             raw_text, status = self._materialize_raw(r, srow, source_modified, active_redactor)
+            msg_out = r["message"]
+            st_out = r["stack_trace"]
+            if should_redact:
+                msg_out, _ = active_redactor.redact_text(msg_out)
+                if st_out:
+                    st_out, _ = active_redactor.redact_text(st_out)
             events.append(
                 ExpandedEvent(
                     seq=r["seq"],
@@ -829,8 +856,8 @@ class SQLiteEvidenceStore(EvidenceStoreBase):
                     timestamp=r["timestamp"],
                     severity=r["severity"],
                     service=r["service"],
-                    message=r["message"],
-                    stack_trace=r["stack_trace"],
+                    message=msg_out,
+                    stack_trace=st_out,
                     raw_redacted=raw_text,
                     line_start=r["line_start"],
                     line_end=r["line_end"],
@@ -934,13 +961,17 @@ class SQLiteEvidenceStore(EvidenceStoreBase):
         storage_id: int,
         *,
         max_relationships: int = 20,
+        cluster_meta: dict[str, tuple[str | None, str | None]] | None = None,
     ) -> dict[str, Any]:
         """Run indexed SQLite correlation analysis without loading all IDs into RAM."""
         from loglens.correlation.relationships import compute_correlations_from_sqlite
 
         self.flush_events()
         return compute_correlations_from_sqlite(
-            self._conn, storage_id, max_relationships=max_relationships
+            self._conn,
+            storage_id,
+            max_relationships=max_relationships,
+            cluster_meta=cluster_meta,
         )
 
     def save_session_insights(
@@ -1091,12 +1122,16 @@ class SQLiteEvidenceStore(EvidenceStoreBase):
             (sid, identifier, identifier, identifier, identifier, max(1, limit)),
         ).fetchall()
 
-        active_redactor = redactor or Redactor()
+        active_redactor = self._redactor_from_session(srow, redactor)
+        should_redact = bool(srow["redaction_enabled"]) or active_redactor.enabled
         events: list[dict[str, Any]] = []
         services: list[str] = []
         refs: set[str] = set()
         for r in rows:
             raw_text, status = self._materialize_raw(r, srow, source_modified, active_redactor)
+            msg_out = r["message"]
+            if should_redact:
+                msg_out, _ = active_redactor.redact_text(msg_out)
             if r["service"] and r["service"] not in services:
                 services.append(r["service"])
             refs.add(r["ref_id"])
@@ -1107,7 +1142,7 @@ class SQLiteEvidenceStore(EvidenceStoreBase):
                     "timestamp": r["timestamp"],
                     "severity": r["severity"],
                     "service": r["service"],
-                    "message": r["message"],
+                    "message": msg_out,
                     "raw_redacted": raw_text,
                     "source_status": status,
                 }
