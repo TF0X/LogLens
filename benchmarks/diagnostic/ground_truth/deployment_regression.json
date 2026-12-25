@@ -1,0 +1,18 @@
+{
+  "scenario": "deployment_regression",
+  "has_incident": true,
+  "incident_window_start": "2026-12-20T03:16:49.000Z",
+  "incident_window_end": "2026-12-20T03:18:19.000Z",
+  "unique_failed_requests": 42,
+  "expected_keywords": [
+    "503",
+    "timeout"
+  ],
+  "has_config_change": true,
+  "expected_config_param": "pool_timeout",
+  "expected_config_before": "5000",
+  "expected_config_after": "250",
+  "has_rollback": true,
+  "expects_correlation": false,
+  "expected_recovery": "PARTIAL_RECOVERY"
+}

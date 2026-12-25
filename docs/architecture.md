@@ -1,4 +1,4 @@
-# LogLens Architecture (Phase 1 — Working Compression Core)
+# LogLens Architecture (Phase 1 Core + Phase 2 Diagnostic Evidence Preservation)
 
 ## Purpose
 
@@ -6,50 +6,56 @@ LogLens is a deterministic, model-agnostic compression layer between existing lo
 and AI debugging agents. It performs no LLM inference, calls no external APIs, and never
 modifies the original log source.
 
-## Phase 1 Processing Pipeline
+## Processing Pipeline
 
 ```text
 Input Sources (file / stdin)
     |
 Streaming Ingestion (ingestion/)
-  - Line-by-line generator, bounded multiline buffer (Python/Java/generic stack traces)
+  - Line-by-line batched generator, bounded multiline buffer (Python/Java/generic stack traces)
   - Tracks line numbers, byte offsets, source size/mtime/SHA-256 fingerprint
     |
-Parsing (parsing/)
-  - JSON / JSONL structured log parser
-  - Plaintext parser (ISO/syslog timestamps, severity, key=value/logfmt, exception hints)
-  - Preserves unrecognized fields in `extra` without silent loss
+Parallel Stateless Stage (parallel.py, optional --workers N|auto)
+  - Auto-selects single worker for files < 1 MiB to avoid spawn overhead
+  - Parsing (parsing/): JSON/JSONL + plaintext, preserves unknown fields in `extra`
+  - Normalization & Redaction (normalization/, redaction.py): runs before mining/storage
+  - Token counting (tokenizers/): exact tiktoken (o200k_base / cl100k_base) or approx fallback
     |
-Normalization & Redaction (normalization/, redaction.py)
-  - Canonicalizes severity while keeping original label
-  - Separates secret/PII redaction from future identifier mapping
-  - Redacts before template mining, SQLite storage, and serialization
-    |
-Template Mining (templates/)
-  - Replaceable `TemplateMiner` interface
-  - `Drain3TemplateMiner` with semantic signature bucketing to prevent merging distinct
-    error types or exception classes with similar phrasing
-    |
-Parameter Profiling (parameters/)
-  - Bounded-memory per-parameter stats (numeric min/max/avg/p50/p95, distinct counts,
-    top values, field-name/regex/type classification)
+Ordered Coordinator Aggregation
+  - Template Mining (templates/): replaceable `TemplateMiner` + Drain3 with semantic bucketing
+  - Parameter Profiling (parameters/): bounded-memory numeric/enum/config/id stats
+  - [Phase 2, opt-in] Temporal Histograms & Recovery (temporal/)
+      * UTC normalization, adaptive bucket coarsening (1s–1h), bounded bucket counts
+      * Burst detection and conservative recovery state classification
+  - [Phase 2, opt-in] Stack Trace Folding (stacktraces/)
+      * Python/Java fingerprinting, duplicate frame elimination, app-frame prioritization
+  - [Phase 2, opt-in] Identifier & Config-Change Correlation (correlation/)
+      * Bounded session-scoped alias registry, cross-service flow graph (NetworkX)
+      * SQLite-backed high-cardinality correlation and failed-request deduplication
+      * Config-change extraction linked as temporal correlation (`Causality: Unverified`)
+  - [Phase 2, opt-in] Statistical Anomaly Detection (anomaly/)
+      * MAD, IQR, rolling average, percentile, and rate-of-change detectors
+      * Optional `--baseline` log profile or provisional self-baseline (global session bounds)
+      * Zero-variance and insufficient-evidence safe; Poisson concentration guard on self-baseline
     |
 Evidence Indexing (evidence/)
-  - SQLite store (`0700` dir / `0600` file permissions)
-  - Batched transactional writes for bounded memory
-  - Source modification detection via SHA-256/size/mtime
-  - Progressive retrieval (`expand`) with context lines, samples, stack traces, time windows
-  - Configurable retention pruning
+  - SQLite store (schema v3, `0700` dir / `0600` file permissions on POSIX)
+  - Immutable internal `storage_id` for O(1) session finalization (no mass record rewrites)
+  - Additive `session_insights` table keyed by `storage_id` (legacy v2 sessions remain readable)
+  - Batched WAL writes, source-modification detection, retention pruning
+  - Progressive retrieval (`expand`, `timeline`, `correlate`, `anomalies`, `trace`, `compare`)
     |
 Budget Optimization (optimizer/)
   - Replaceable `BudgetOptimizer` interface
-  - Deterministic Phase 1 multi-resolution allocator (L0/L1/L2/L3)
+  - Evidence-aware multi-resolution allocator (L0–L4 inline, L5 full evidence via `expand`)
+  - Ranks clusters using anomaly strength, config changes, rare critical exceptions,
+    cross-service correlations, temporal concentration, recovery events, severity, and frequency
   - Never drops events purely based on severity (INFO/DEBUG preserved when relevant)
   - Hard budget check against final serialized output (errors cleanly if metadata > budget)
     |
 Serialization (serialization/)
   - `text`: compact human-readable output
-  - `llm`: LLM-optimized structured text (observed facts vs inferred labels)
+  - `llm`: LLM-optimized structured text (observed facts vs statistical inferences)
   - `json`: clean machine-readable JSON (diagnostics emitted only to stderr)
 ```
 
@@ -57,21 +63,21 @@ Serialization (serialization/)
 
 1. **Streaming with bounded memory**:
    Ingestion, parsing, normalization, redaction, mining, and SQLite persistence operate
-   incrementally on each event. Only aggregated cluster summaries, bounded parameter
-   reservoirs, and up to `max_samples_per_cluster` representative samples stay in RAM.
-   Raw events are flushed to SQLite in fixed-size batches (default 500 events).
+   incrementally in fixed-size batches. Only aggregated cluster summaries, bounded parameter
+   reservoirs, bounded temporal histograms/alias caches, and up to `max_samples_per_cluster`
+   representative samples stay in RAM.
 
-2. **Deterministic output by default**:
-   When no explicit `session_id` is supplied, LogLens derives a deterministic session ID
-   from the SHA-256 of the ingested stream plus canonical compression config. Serialized
-   summaries contain event timestamps only (no wall-clock generation timestamps), and
-   cluster ordering uses a deterministic tie-breaking key.
+2. **Opt-in Phase 2 features preserve Phase 1 throughput and determinism**:
+   `TemporalConfig`, `CorrelationConfig`, `AnomalyConfig`, and `StackTraceConfig` all default
+   to `enabled=False`. Session IDs incorporate SHA-256 of the input stream plus canonical
+   config (including enabled Phase 2 flags and `baseline_fingerprint`). Serialized summaries
+   contain event timestamps only and deterministic tie-breaking keys.
 
 3. **Security & Redaction boundary**:
    All log content is treated as untrusted data. Redaction runs immediately after parsing
-   and before Drain3 mining, SQLite storage, and output serialization. File-based reads
-   on `expand` are re-redacted before returning to callers. Redaction is decoupled from
-   reversible identifier mapping (Phase 2).
+   and before Drain3 mining, SQLite storage, correlation, and output serialization. File-based
+   reads on `expand` are re-redacted before returning to callers. Redaction is decoupled from
+   session-scoped reversible identifier aliasing.
 
 4. **Semantic separation in Drain3**:
    Drain3 merges structurally similar lines. To avoid collapsing distinct error types
@@ -79,16 +85,32 @@ Serialization (serialization/)
    `ERR_CODE` values), each event is assigned a semantic bucket key prior to mining, and
    each bucket maintains its own Drain3 template miner instance.
 
-5. **Token budget accounting**:
+5. **Evidence integrity and non-causal language**:
+   - Missing timestamps are tracked separately from histogram buckets and never fabricated.
+   - Missing logs are never interpreted as recovery; recovery requires sustained observation.
+   - Temporal correlation between config changes and anomalies is labeled `Temporal correlation`
+     with `Causality: Unverified`.
+   - High-cardinality identifier correlation falls back to SQLite to avoid unbounded dicts.
+   - Self-baseline anomaly detection projects per-template timelines onto the global session
+     window and requires elevated concentration/ratio to prevent Poisson-noise false positives.
+
+6. **Token budget accounting**:
    Token counts are computed against the exact final serialized string (including headers,
    metadata, references, warnings, and dictionaries). `tiktoken` (`o200k_base` / `cl100k_base`)
    is marked `is_exact = True`; the approximate fallback is marked `is_exact = False`.
    LogLens explicitly documents that tokenizer counts do not guarantee total LLM API
    request token consumption (system prompts, tool wrappers, and framing add overhead).
 
-6. **Phase boundary**:
-   Phase 1 intentionally excludes empty placeholder modules for later phases:
-   - Phase 2: reversible identifier mapping, advanced parameter profiling, full stack trace folding
-   - Phase 3: confidence-weighted correlation graph (NetworkX), baselines, statistical anomaly detection
-   - Phase 4: full L0–L5 marginal-gain optimizer
-   - Phase 5: Loki/Elasticsearch/OpenSearch adapters, REST API, MCP server, Docker packaging
+7. **SQLite schema v3 & backward compatibility**:
+   Schema v3 adds a `session_insights` table keyed by `storage_id` to persist temporal
+   histograms, recovery state, correlations, anomalies, baseline metadata, config changes,
+   and folded stack traces. Existing v2 sessions remain queryable and return empty Phase 2
+   insights cleanly.
+
+8. **Scope boundary**:
+   Currently implemented: Phase 1 core, parallel processing & SQLite v2/v3 optimizations,
+   and Phase 2 diagnostic evidence preservation (`temporal/`, `correlation/`, `anomaly/`,
+   `stacktraces/`, L0–L5 progressive optimizer, diagnostic benchmark suite).
+   Deferred to later phases: direct Loki/Elasticsearch/OpenSearch adapters, REST API,
+   MCP server, continuous window-based streaming mode, and Docker packaging.
+

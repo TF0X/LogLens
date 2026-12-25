@@ -135,20 +135,20 @@ class TiktokenTokenizer(Tokenizer):
 
         self.name = encoding_name
         self._encoding = tiktoken.get_encoding(encoding_name)
-        self._encode = self._encoding.encode
+        self._encode = self._encoding.encode_ordinary
         self._cache = _BoundedTokenCache(cache_max_entries)
 
     def count(self, text: str) -> int:
         """Exact token count (used directly for final budget enforcement)."""
         if not text:
             return 0
-        return len(self._encode(text, disallowed_special=()))
+        return len(self._encode(text))
 
     def count_batch(self, texts: Sequence[str], *, use_cache: bool = True) -> list[int]:
         """Exact batch token counting avoiding `encode_batch` thread overhead on log lines."""
         encode = self._encode
         if not use_cache or self._cache.max_entries == 0:
-            return [len(encode(t, disallowed_special=())) if t else 0 for t in texts]
+            return [len(encode(t)) if t else 0 for t in texts]
 
         cache = self._cache
         data = cache._data
@@ -165,7 +165,7 @@ class TiktokenTokenizer(Tokenizer):
                 continue
             cache.misses += 1
             cache._consecutive_misses += 1
-            cnt = len(encode(text, disallowed_special=()))
+            cnt = len(encode(text))
             results[idx] = cnt
             cache.put(text, cnt)
         return results

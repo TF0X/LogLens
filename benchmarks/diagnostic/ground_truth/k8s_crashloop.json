@@ -1,0 +1,17 @@
+{
+  "scenario": "k8s_crashloop",
+  "has_incident": true,
+  "incident_window_start": "2026-12-20T15:42:31.000Z",
+  "incident_window_end": "2026-12-20T15:49:00.000Z",
+  "unique_failed_requests": 24,
+  "expected_keywords": [
+    "CrashLoopBackOff"
+  ],
+  "has_config_change": false,
+  "expected_config_param": null,
+  "expected_config_before": null,
+  "expected_config_after": null,
+  "has_rollback": false,
+  "expects_correlation": false,
+  "expected_recovery": "ONGOING"
+}

@@ -1,0 +1,17 @@
+{
+  "scenario": "dns_failure",
+  "has_incident": true,
+  "incident_window_start": "2026-12-20T11:21:08.000Z",
+  "incident_window_end": "2026-12-20T11:22:38.000Z",
+  "unique_failed_requests": 28,
+  "expected_keywords": [
+    "dns"
+  ],
+  "has_config_change": false,
+  "expected_config_param": null,
+  "expected_config_before": null,
+  "expected_config_after": null,
+  "has_rollback": false,
+  "expects_correlation": false,
+  "expected_recovery": "RECOVERED"
+}

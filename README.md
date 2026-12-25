@@ -41,9 +41,16 @@ parameter distributions, and on-demand access to original redacted logs.
   plus an explicitly labeled approximate fallback (`approx`). Raises an explicit error if
   mandatory metadata exceeds `--budget`.
 - **Parallel processing & deterministic outputs** (`src/loglens/parallel.py`,
-  `src/loglens/serialization/`): spawn-safe multiprocessing (`--workers int|auto`) with
-  backpressure, ordered coordinator aggregation, and `llm`, `text`, and `json` outputs
-  (diagnostics go to `stderr` so `stdout` stays clean).
+  `src/loglens/serialization/`): spawn-safe multiprocessing (`--workers int|auto`,
+  auto-single-worker for files `< 1 MiB`) with backpressure, ordered coordinator aggregation,
+  and `llm`, `text`, and `json` outputs (diagnostics go to `stderr` so `stdout` stays clean).
+- **Opt-in Phase 2 diagnostic preservation** (`temporal/`, `correlation/`, `anomaly/`,
+  `stacktraces/`): adaptive UTC temporal histograms & burst detection, conservative recovery
+  classification, bounded identifier aliasing & NetworkX cross-service correlation,
+  configuration-change temporal correlation (`Causality: Unverified`), deterministic
+  MAD/IQR/rate-of-change anomaly detection (with `--baseline` or self-baseline), Python/Java
+  stack trace fingerprinting & folding, and evidence-aware L0–L5 budget allocation. All
+  Phase 2 flags default to off to preserve Phase 1 throughput and session IDs.
 
 ## Installation
 
@@ -72,14 +79,33 @@ uv run loglens analyze application.log \
   --batch-size 10000 \
   --memory-limit 1024
 
-# Auto-select worker count based on available CPU cores
+# Auto-select worker count (stays single-worker for files < 1 MiB)
 uv run loglens analyze application.log --workers auto
+
+# Enable Phase 2 diagnostic evidence preservation
+uv run loglens analyze application.log \
+  --budget 4096 \
+  --workers auto \
+  --temporal \
+  --correlate \
+  --anomalies \
+  --stacktraces
+
+# Compare against a historical baseline log file (implies --anomalies & --temporal)
+uv run loglens analyze application.log --baseline healthy.log --budget 4096
 
 # Machine-readable JSON output (clean stdout; diagnostics go to stderr)
 uv run loglens analyze fixtures/structured_k8s.jsonl --format json
 
 # Progressive evidence retrieval with surrounding context
 uv run loglens expand E004 --session SESSION_ID --context 2 --limit 10
+
+# Inspect Phase 2 persisted insights
+uv run loglens timeline --session SESSION_ID
+uv run loglens correlate E004 --session SESSION_ID
+uv run loglens anomalies --session SESSION_ID
+uv run loglens trace REQUEST_ID --session SESSION_ID
+uv run loglens compare SESSION_A SESSION_B
 
 # Inspect persisted session statistics or list sessions
 uv run loglens stats --session SESSION_ID
@@ -98,6 +124,9 @@ result = compress(
     source="fixtures/repetitive_db.log",
     token_budget=1024,
     tokenizer="o200k_base",
+    # Optional Phase 2 diagnostic flags (all default to False / None):
+    # temporal=True, correlate=True, anomalies=True, fold_stacktraces=True,
+    # baseline="healthy.log",
 )
 
 print(result.summary)
@@ -217,22 +246,48 @@ xychart-beta horizontal
 - Temporal aggregation lost the distribution required to reconstruct the incident spike.
 - Local preprocessing increased overall execution time for this workload.
 
-### Planned Improvements
+### Planned Improvements (Implemented in Phase 2, Opt-In)
 
-| Priority | Capability | Objective |
-| --- | --- | --- |
-| P0 | Temporal Histograms | Preserve incident spikes and event distribution |
-| P0 | Identifier Correlation | Reconstruct cross-service request flows |
-| P0 | Anomaly Detection | Identify deviations from baseline |
-| P0 | Processing Optimization | Reduce preprocessing latency |
-| P1 | Configuration Correlation | Associate incidents with configuration changes |
-| P1 | Recovery Detection | Identify recovery and residual failures |
+| Priority | Capability | Flag / Module | Status |
+| --- | --- | --- | --- |
+| P0 | Temporal Histograms | `--temporal` (`src/loglens/temporal/`) | Implemented |
+| P0 | Identifier Correlation | `--correlate` (`src/loglens/correlation/`) | Implemented |
+| P0 | Anomaly Detection | `--anomalies` / `--baseline` (`src/loglens/anomaly/`) | Implemented |
+| P0 | Processing Optimization | `--workers auto` (`< 1 MiB` single-worker) & stage profiling | Implemented |
+| P1 | Configuration Correlation | `--correlate` (`correlation/config_changes.py`) | Implemented |
+| P1 | Recovery Detection | `--temporal` (`temporal/recovery.py`) | Implemented |
+| P1 | Stack Trace Folding | `--stacktraces` (`src/loglens/stacktraces/`) | Implemented |
 
 > **Benchmark limitations**
 >
 > Results represent a single controlled synthetic incident using live API requests. They do
 > not establish general diagnostic accuracy, production performance, or guaranteed cost
 > savings. Additional workloads, repeated trials, and model comparisons are required.
+
+## Phase 2.1 Diagnostic Benchmark & Hardening (Synthetic, Linux VM)
+
+Across 12 reproducible synthetic incident scenarios (`o200k_base`, `--budget 4096`, all Phase 2
+features enabled, Linux VM 4 vCPU, Python 3.12.16) using strict window-matched anomaly scoring:
+
+- **84.97%** average token reduction
+- **100%** template coverage and diagnostic evidence recall
+- **0.7757** average anomaly-window IoU
+- **1.0000** anomaly precision, **1.0000** recall, **1.0000** F1 (**0.0000** FPR on
+  `healthy_workload`; 11 TP / 0 FP / 0 FN)
+- **11/11** incident recovery accuracy (plus **8/8** recovery regression matrix in tests)
+- **12/12** exact unique failed-request matches (unified SQLite/Python `classify_event_outcome`)
+- **0** secret leaks across 25 pattern/idempotency probes and end-to-end `summary`/`expand`/`trace`/`inline_params` checks
+
+Measured Phase 2.1 + real-time engine speedups on the same Linux VM (`o200k_base`, SQLite persisted):
+
+- **5K events (`--workers auto` → 1 core)**: cold-start `2,186.72 ms` (off) / `2,196.40 ms`
+  (all-on, both below the `2.74 s` break-even target); warm-start **`707.99 ms`** (`7,062.2/s`,
+  off) / **`843.76 ms`** (`5,925.9/s`, all-on, both below the `< 1 s` stretch target).
+- **100K events (`workers=4`, `batch_size=10,000`)**: **`8.685 s` (`11,513.9/s`)** with Phase 2
+  off vs **`12.005 s` (`8,330.2/s`)** with all Phase 2 flags on (~1.28× faster than Phase 2.0).
+
+See [benchmarks/diagnostic/README.md](benchmarks/diagnostic/README.md) for per-scenario metrics,
+stage breakdowns, and reproduction commands.
 
 ## Example Output
 
@@ -268,11 +323,13 @@ For a reproducible end-to-end sample on the included fixture, run
 - Compression efficiency depends on template diversity.
 - Strict token budgets may omit templates from the initial summary.
 - Aggregate memory limits are currently best-effort.
-- Diagnostic evidence recall and RCA accuracy remain under evaluation.
-- Continuous window-based processing is not yet implemented.
-- Phase 2–5 capabilities (reversible identifier aliasing, stack trace frame folding,
-  correlation graph, baselines/anomaly detection, remote backend adapters) are not yet
-  implemented.
+- Diagnostic benchmarks currently use synthetic scenarios; production RCA accuracy and
+  live LLM API re-evaluation with Phase 2 flags enabled remain to be measured.
+- Cold-start 5K runs (`2.19 s` off / `2.20 s` all-on on Linux VM) are now below the `2.74 s`
+  break-even target, though Python/CLI import (`759 ms`) and `tiktoken` load (`547 ms`) still
+  dominate cold CLI startup; warm-start runs complete in `0.71 s` (off) / `0.84 s` (all-on).
+- Continuous window-based processing and remote backend adapters (Loki, Elasticsearch,
+  OpenSearch, REST API, MCP server) are not yet implemented.
 
 Benchmarks are preliminary measurements. Token reduction does not imply lossless
 compression or guaranteed diagnostic accuracy.
@@ -290,6 +347,8 @@ uv run ruff check src tests benchmarks examples fixtures
 uv run pytest
 uv run python fixtures/generate_fixtures.py
 uv run python benchmarks/generate_charts.py
+uv run python benchmarks/diagnostic/evaluate.py
+uv run python benchmarks/profile_phase2.py
 ```
 
 ## License

@@ -16,7 +16,11 @@ from loglens.config import RedactionConfig, TemplateMinerConfig
 from loglens.normalization import normalize_and_redact
 from loglens.parsing.parser import parse_raw_tuple
 from loglens.redaction import Redactor
-from loglens.templates.drain3_miner import _build_drain3_config, _extract_semantic_signature
+from loglens.templates.drain3_miner import (
+    _build_drain3_config,
+    _extract_semantic_signature,
+    fast_mask_message,
+)
 from loglens.tokenizers import Tokenizer, get_tokenizer
 
 # Per-worker state initialized once per process to eliminate repeated setup overhead.
@@ -68,12 +72,9 @@ def process_raw_batch(
     """Process one bounded batch of raw log tuples inside a worker process."""
     assert _WORKER_REDACTOR is not None
     assert _WORKER_TOKENIZER is not None
-    assert _WORKER_MASKER is not None
 
     redactor = _WORKER_REDACTOR
     tokenizer = _WORKER_TOKENIZER
-    masker = _WORKER_MASKER
-    mask_fn = masker.mask
     store_raw = _WORKER_STORE_RAW
     max_raw = _WORKER_MAX_RAW_BYTES
 
@@ -105,6 +106,7 @@ def process_raw_batch(
                 warnings.append(w)
 
         ts_iso = ev.timestamp.isoformat() if ev.timestamp is not None else ev.timestamp_raw
+        ts_epoch = ev.timestamp.timestamp() if ev.timestamp is not None else None
         if ts_iso:
             if time_start is None or ts_iso < time_start:
                 time_start = ts_iso
@@ -115,7 +117,7 @@ def process_raw_batch(
         msg = ev.message.strip() or ev.raw_redacted.strip()
         drain_input = msg[:1024]
         pre_bucket = _extract_semantic_signature(ev)
-        pre_masked = mask_fn(drain_input)
+        pre_masked = fast_mask_message(drain_input)
 
         raw_store = ev.raw_redacted[:max_raw] if store_raw else None
         out_events.append(
@@ -146,6 +148,7 @@ def process_raw_batch(
                 ev.source_format,
                 pre_bucket,
                 pre_masked,
+                ts_epoch,
             )
         )
 

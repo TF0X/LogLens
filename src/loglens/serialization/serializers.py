@@ -50,6 +50,29 @@ def _fmt_severity(severity_counts: dict[str, int]) -> str:
     )
 
 
+def _render_temporal_lines(temporal: dict[str, object]) -> list[str]:
+    out: list[str] = []
+    win = temporal.get("window_label")
+    if win:
+        out.append(f"  Window: {win}")
+    peak_win = temporal.get("peak_window_label")
+    peak_cnt = temporal.get("peak_count")
+    conc = temporal.get("concentration_pct")
+    if peak_win:
+        out.append(f"  Peak: {peak_win} | PeakCount: {peak_cnt} | Concentration: {conc}%")
+    b_lbl = temporal.get("bucket_label")
+    timeline = temporal.get("timeline")
+    if b_lbl and isinstance(timeline, list) and timeline:
+        # Cap rendered timeline length concisely to stay token-efficient.
+        tl_str = ",".join(str(x) for x in timeline[:24])
+        suffix = ",..." if len(timeline) > 24 else ""
+        out.append(f"  BucketSize: {b_lbl} | Timeline: [{tl_str}{suffix}]")
+    missing = temporal.get("missing_timestamp_count")
+    if isinstance(missing, int) and missing > 0:
+        out.append(f"  MissingTimestamps: {missing}")
+    return out
+
+
 def _render_cluster_llm(c: EventCluster, include_samples: bool) -> str:
     lines: list[str] = []
     header_tags: list[str] = []
@@ -59,6 +82,8 @@ def _render_cluster_llm(c: EventCluster, include_samples: bool) -> str:
         header_tags.append(c.error_code)
     if c.config_change_hint:
         header_tags.append("CONFIG_CHANGE")
+    if c.has_recovery_event:
+        header_tags.append("RECOVERY_EVENT")
     if c.has_stack_trace:
         header_tags.append("STACKTRACE")
     tag_str = f" [{' | '.join(header_tags)}]" if header_tags else ""
@@ -97,14 +122,115 @@ def _render_cluster_llm(c: EventCluster, include_samples: bool) -> str:
             sample = c.sample_messages[0].replace("\n", " ")[:220]
             if sample != c.template:
                 lines.append(f"  Sample: {sample}")
-        if include_samples and c.sample_stack_traces:
+        if include_samples and c.sample_stack_traces and c.stack_summary is None:
             st_lines = [ln for ln in c.sample_stack_traces[0].splitlines() if ln.strip()]
             preview = " | ".join(st_lines[:3])
             if len(st_lines) > 3:
                 preview += f" ... (+{len(st_lines) - 3} lines)"
             lines.append(f"  TracePreview: {preview[:260]}")
 
+    if c.detail_level >= DetailLevel.L4_DETAILED_CONTEXT:
+        if c.temporal:
+            lines.extend(_render_temporal_lines(c.temporal))
+        if c.stack_summary:
+            ss = c.stack_summary
+            app_frames = ", ".join(ss.get("application_frames", [])[:2])
+            lines.append(
+                f"  Stack [{ss.get('stack_id')}]: {ss.get('root_exception')} "
+                f"occ={ss.get('occurrences')} unique={ss.get('unique_traces')} "
+                f"common_frames={ss.get('common_frames')} app={app_frames or '-'}"
+            )
+
     return "\n".join(lines)
+
+
+def _render_phase2_sections(payload: CompressionPayload) -> list[str]:
+    lines: list[str] = []
+
+    if payload.unique_failed_requests is not None:
+        denom = payload.total_unique_requests
+        if denom and denom > 0:
+            rate = (payload.unique_failed_requests / denom) * 100.0
+            lines.append(
+                f"UniqueFailedRequests: {payload.unique_failed_requests} / {denom} ({rate:.2f}%)"
+            )
+        else:
+            lines.append(f"UniqueFailedRequests: {payload.unique_failed_requests}")
+
+    if payload.recovery:
+        rec = payload.recovery
+        lines.append(
+            f"RecoveryState: {rec.get('state')} "
+            f"(residual={rec.get('residual_failures', 0)}, "
+            f"coverage={rec.get('coverage_observed', False)})"
+        )
+
+    if payload.anomalies:
+        lines.append("")
+        lines.append("## Statistical Anomalies")
+        for a in payload.anomalies[:8]:
+            parts = [f"[{a['anomaly_id']}] {a['title']}"]
+            if a.get("template"):
+                parts.append(f"Template={a['template']}")
+            if a.get("baseline"):
+                parts.append(f"Baseline={a['baseline']}")
+            if a.get("observed"):
+                parts.append(f"Observed={a['observed']}")
+            if a.get("increase"):
+                parts.append(f"Increase={a['increase']}")
+            if a.get("window"):
+                parts.append(f"Window={a['window']}")
+            if a.get("evidence_refs"):
+                parts.append(f"Evidence={','.join(a['evidence_refs'])}")
+            lines.append(" | ".join(parts))
+
+    if payload.config_changes:
+        lines.append("")
+        lines.append("## Configuration Changes")
+        for ch in payload.config_changes[:8]:
+            detail = ch.get("parameter") or ch.get("change_kind")
+            diff = (
+                f"{ch['before']} -> {ch['after']}"
+                if ch.get("before") is not None and ch.get("after") is not None
+                else ch.get("summary", "")[:90]
+            )
+            line = (
+                f"[{ch['change_id']}] {detail}: {diff} | "
+                f"Time={ch.get('time_hms') or ch.get('timestamp') or 'unknown'} | "
+                f"Ref={ch.get('evidence_ref')}"
+            )
+            if ch.get("associated_anomaly"):
+                line += (
+                    f" | AssociatedAnomaly={ch['associated_anomaly']} "
+                    f"Delta={ch.get('time_delta_s')}s "
+                    f"Relationship=Temporal correlation Causality=Unverified"
+                )
+            lines.append(line)
+
+    if payload.relationships:
+        lines.append("")
+        lines.append("## Identifier Correlations")
+        for r in payload.relationships[:8]:
+            flow = " -> ".join(r["service_flow"]) if r.get("service_flow") else "-"
+            outcome = f" | Outcome={r['observed_outcome']}" if r.get("observed_outcome") else ""
+            lines.append(
+                f"[{r['rel_id']}] {flow} | Related={','.join(r['related_events'])} | "
+                f"Shared({r['id_kind']})={r['shared_count']}{outcome}"
+            )
+
+    if payload.stack_summaries:
+        lines.append("")
+        lines.append("## Folded Stack Traces")
+        for ss in payload.stack_summaries[:6]:
+            app = ",".join(ss.get("application_frames", [])[:2]) or "-"
+            lines.append(
+                f"[{ss['stack_id']}] {ss['root_exception']} | "
+                f"Occurrences={ss['occurrences']} | UniqueTraces={ss['unique_traces']} | "
+                f"CommonFrames={ss['common_frames']} | AppFrame={app} | "
+                f"Evidence={ss['evidence_ref']}"
+            )
+
+    return lines
 
 
 def serialize_llm(payload: CompressionPayload, include_samples: bool = True) -> str:
@@ -142,6 +268,11 @@ def serialize_llm(payload: CompressionPayload, include_samples: bool = True) -> 
             if cluster.detail_level == DetailLevel.L0_OMITTED:
                 continue
             lines.append(_render_cluster_llm(cluster, include_samples=include_samples))
+
+    p2_lines = _render_phase2_sections(payload)
+    if p2_lines:
+        lines.append("")
+        lines.extend(p2_lines)
 
     if payload.omitted_refs:
         omitted_preview = ", ".join(f"{r}({cnt})" for r, cnt in payload.omitted_refs[:12])
@@ -183,6 +314,11 @@ def serialize_text(payload: CompressionPayload, include_samples: bool = True) ->
         if cluster.detail_level == DetailLevel.L0_OMITTED:
             continue
         lines.append(_render_cluster_llm(cluster, include_samples=include_samples))
+
+    p2_lines = _render_phase2_sections(payload)
+    if p2_lines:
+        lines.append("-" * 60)
+        lines.extend(p2_lines)
 
     if payload.omitted_refs:
         omitted_str = ", ".join(f"{r} ({cnt}x)" for r, cnt in payload.omitted_refs[:10])
